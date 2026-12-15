@@ -174,8 +174,20 @@ const PAIN_STEPS = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
 interface SleepDayPoint {
   dateIso: string;
   sleepSecs: number | null;
+  sleepScore: number | null;
   sleepQuality: number | null;
 }
+
+interface BiometricDayPoint {
+  dateIso: string;
+  index: number;
+  hrv: number | null;
+  restingHR: number | null;
+  sleepSecs: number | null;
+  sleepScore: number | null;
+}
+
+type BiometricChartMode = 'both' | 'hrv' | 'rhr';
 
 interface TendonDayPoint {
   dateIso: string;
@@ -203,6 +215,7 @@ interface JournalFeedItem {
 
 export function HealthCoachView() {
   const {
+    athlete,
     wellness,
     events,
     syncMode,
@@ -232,6 +245,8 @@ export function HealthCoachView() {
   } | null>(null);
 
   // Chart interactive inspection states
+  const [selectedBioDate, setSelectedBioDate] = useState<string | null>(null);
+  const [bioChartMode, setBioChartMode] = useState<BiometricChartMode>('both');
   const [selectedSleepDate, setSelectedSleepDate] = useState<string | null>(null);
   const [selectedTendonDate, setSelectedTendonDate] = useState<string | null>(null);
 
@@ -378,6 +393,7 @@ export function HealthCoachView() {
       return {
         dateIso,
         sleepSecs: entry?.sleepSecs ?? null,
+        sleepScore: entry?.sleepScore ?? null,
         sleepQuality: entry?.sleepQuality ?? null,
       };
     });
@@ -399,6 +415,172 @@ export function HealthCoachView() {
       targetMetCount,
     };
   }, [sleepSeries]);
+
+  const biometricSeries = useMemo<BiometricDayPoint[]>(() => {
+    return dates30.map((dateIso, index) => {
+      const entry = wellnessByDate.get(dateIso);
+      return {
+        dateIso,
+        index,
+        hrv: entry?.hrv != null && entry.hrv > 0 ? entry.hrv : null,
+        restingHR: entry?.restingHR != null && entry.restingHR > 0 ? entry.restingHR : null,
+        sleepSecs: entry?.sleepSecs != null && entry.sleepSecs > 0 ? entry.sleepSecs : null,
+        sleepScore: entry?.sleepScore != null && entry.sleepScore > 0 ? entry.sleepScore : null,
+      };
+    });
+  }, [dates30, wellnessByDate]);
+
+  const biometricStats = useMemo(() => {
+    const hrvVals = biometricSeries
+      .map((p) => p.hrv)
+      .filter((v): v is number => v !== null);
+    const rhrVals = biometricSeries
+      .map((p) => p.restingHR)
+      .filter((v): v is number => v !== null);
+    const scoreVals = biometricSeries
+      .map((p) => p.sleepScore)
+      .filter((v): v is number => v !== null);
+
+    const rev = [...biometricSeries].reverse();
+    const latestHrvPoint = rev.find((p) => p.hrv !== null) ?? null;
+    const latestRhrPoint = rev.find((p) => p.restingHR !== null) ?? null;
+    const latestScorePoint = rev.find((p) => p.sleepScore !== null) ?? null;
+    const latestSleepPoint = rev.find((p) => p.sleepSecs !== null) ?? null;
+
+    const hrvAvg =
+      hrvVals.length > 0
+        ? hrvVals.reduce((acc, v) => acc + v, 0) / hrvVals.length
+        : null;
+    const hrvStd =
+      hrvVals.length >= 3 && hrvAvg !== null
+        ? Math.sqrt(
+            hrvVals.reduce((acc, v) => acc + (v - hrvAvg) ** 2, 0) / hrvVals.length
+          )
+        : null;
+
+    const rhrAvg =
+      rhrVals.length > 0
+        ? rhrVals.reduce((acc, v) => acc + v, 0) / rhrVals.length
+        : null;
+    const sleepScoreAvg =
+      scoreVals.length > 0
+        ? Math.round(scoreVals.reduce((acc, v) => acc + v, 0) / scoreVals.length)
+        : null;
+
+    const latestHrv = latestHrvPoint?.hrv ?? null;
+    let hrvStatus = { label: 'Aucune mesure', badgeClass: 'badge' };
+    if (latestHrv !== null) {
+      if (hrvVals.length < 5) {
+        hrvStatus = {
+          label: `Ligne de base (${hrvVals.length} j.)`,
+          badgeClass: 'badge badge-strength',
+        };
+      } else if (hrvAvg !== null) {
+        const threshold = Math.max(3, hrvStd ?? 4);
+        if (latestHrv >= hrvAvg + threshold * 0.5) {
+          hrvStatus = { label: 'Bonne récup.', badgeClass: 'badge badge-ok' };
+        } else if (latestHrv >= hrvAvg - threshold) {
+          hrvStatus = { label: 'Dans la normale', badgeClass: 'badge badge-ok' };
+        } else {
+          hrvStatus = { label: 'En baisse · vigilance', badgeClass: 'badge badge-warn' };
+        }
+      }
+    }
+
+    const latestRhr = latestRhrPoint?.restingHR ?? athlete?.icu_resting_hr ?? null;
+    let rhrStatus = { label: 'Aucune mesure', badgeClass: 'badge' };
+    if (latestRhr !== null) {
+      if (rhrVals.length < 3 || rhrAvg === null) {
+        rhrStatus = { label: 'Référence Garmin', badgeClass: 'badge badge-strength' };
+      } else if (latestRhr - rhrAvg >= 3) {
+        rhrStatus = { label: 'En hausse · vigilance', badgeClass: 'badge badge-warn' };
+      } else {
+        rhrStatus = { label: 'Stable', badgeClass: 'badge badge-ok' };
+      }
+    }
+
+    return {
+      latestHrv,
+      hrvCount: hrvVals.length,
+      hrvAvg,
+      hrvStd,
+      hrvStatus,
+      latestRhr,
+      rhrCount: rhrVals.length,
+      rhrAvg,
+      rhrStatus,
+      latestSleepScore: latestScorePoint?.sleepScore ?? null,
+      latestSleepSecs: latestSleepPoint?.sleepSecs ?? null,
+      sleepScoreAvg,
+      hasAnyBio: hrvVals.length > 0 || rhrVals.length > 0,
+    };
+  }, [athlete?.icu_resting_hr, biometricSeries]);
+
+  const activeBioPoint = useMemo(() => {
+    if (selectedBioDate) {
+      return biometricSeries.find((p) => p.dateIso === selectedBioDate) ?? null;
+    }
+    const rev = [...biometricSeries].reverse();
+    return (
+      rev.find((p) => p.hrv !== null || p.restingHR !== null) ??
+      rev.find((p) => p.sleepSecs !== null) ??
+      null
+    );
+  }, [biometricSeries, selectedBioDate]);
+
+  const bioGeometry = useMemo(() => {
+    const hrvPts = biometricSeries.filter(
+      (p): p is BiometricDayPoint & { hrv: number } => p.hrv !== null
+    );
+    const rhrPts = biometricSeries.filter(
+      (p): p is BiometricDayPoint & { restingHR: number } => p.restingHR !== null
+    );
+
+    const hrvVals = hrvPts.map((p) => p.hrv);
+    const minHrv = hrvVals.length > 0 ? Math.min(...hrvVals) : 35;
+    const maxHrv = hrvVals.length > 0 ? Math.max(...hrvVals) : 65;
+    const hrvLow = Math.max(10, Math.floor((minHrv - 8) / 5) * 5);
+    const hrvHigh = Math.max(hrvLow + 15, Math.ceil((maxHrv + 8) / 5) * 5);
+
+    const rhrVals = rhrPts.map((p) => p.restingHR);
+    const minRhr = rhrVals.length > 0 ? Math.min(...rhrVals) : 48;
+    const maxRhr = rhrVals.length > 0 ? Math.max(...rhrVals) : 64;
+    const rhrLow = Math.max(30, Math.floor((minRhr - 5) / 2) * 2);
+    const rhrHigh = Math.max(rhrLow + 10, Math.ceil((maxRhr + 5) / 2) * 2);
+
+    const yForHrv = (val: number): number => {
+      const ratio = (val - hrvLow) / Math.max(1, hrvHigh - hrvLow);
+      return SLEEP_PAD_T + SLEEP_PLOT_H - ratio * SLEEP_PLOT_H;
+    };
+    const yForRhr = (val: number): number => {
+      const ratio = (val - rhrLow) / Math.max(1, rhrHigh - rhrLow);
+      return SLEEP_PAD_T + SLEEP_PLOT_H - ratio * SLEEP_PLOT_H;
+    };
+
+    const hrvPolyline =
+      hrvPts.length >= 2
+        ? hrvPts.map((p) => `${tendonX(p.index).toFixed(1)},${yForHrv(p.hrv).toFixed(1)}`).join(' ')
+        : '';
+    const rhrPolyline =
+      rhrPts.length >= 2
+        ? rhrPts
+            .map((p) => `${tendonX(p.index).toFixed(1)},${yForRhr(p.restingHR).toFixed(1)}`)
+            .join(' ')
+        : '';
+
+    return {
+      hrvPts,
+      rhrPts,
+      hrvLow,
+      hrvHigh,
+      rhrLow,
+      rhrHigh,
+      yForHrv,
+      yForRhr,
+      hrvPolyline,
+      rhrPolyline,
+    };
+  }, [biometricSeries]);
 
   const tendonSeries = useMemo<TendonDayPoint[]>(() => {
     const points: TendonDayPoint[] = [];
@@ -912,6 +1094,423 @@ export function HealthCoachView() {
 
         {/* Tendances Santé (30 derniers jours) */}
         <section className="trends-stack" aria-label="Tendances santé sur 30 jours">
+          {/* Biometrics: HRV, Resting HR & Sleep Score */}
+          <article className="card health-chart-wrap" aria-label="Biométrie et récupération">
+            <div className="biometrics-toolbar">
+              <div>
+                <div className="card-kicker">Biométrie Garmin · 30 derniers jours</div>
+                <h2 className="card-title" style={{ marginTop: 3 }}>
+                  <HeartPulse
+                    size={17}
+                    aria-hidden="true"
+                    style={{ display: 'inline', verticalAlign: '-3px', marginRight: 6 }}
+                  />
+                  HRV, FC de repos &amp; Sommeil
+                </h2>
+              </div>
+
+              <div className="segmented" role="group" aria-label="Affichage biométrique">
+                <button
+                  type="button"
+                  className={`segmented-btn ${bioChartMode === 'both' ? 'is-active' : ''}`}
+                  onClick={() => setBioChartMode('both')}
+                >
+                  HRV &amp; FC
+                </button>
+                <button
+                  type="button"
+                  className={`segmented-btn ${bioChartMode === 'hrv' ? 'is-active' : ''}`}
+                  onClick={() => setBioChartMode('hrv')}
+                >
+                  HRV seule
+                </button>
+                <button
+                  type="button"
+                  className={`segmented-btn ${bioChartMode === 'rhr' ? 'is-active' : ''}`}
+                  onClick={() => setBioChartMode('rhr')}
+                >
+                  FC repos
+                </button>
+              </div>
+            </div>
+
+            <div className="biometrics-summary-grid">
+              <div className="biometrics-stat-box">
+                <div className="biometrics-stat-head">
+                  <span>HRV / VFC</span>
+                  <span className={biometricStats.hrvStatus.badgeClass}>
+                    {biometricStats.hrvStatus.label}
+                  </span>
+                </div>
+                <div className="biometrics-stat-val">
+                  {biometricStats.latestHrv !== null
+                    ? Math.round(biometricStats.latestHrv)
+                    : '—'}
+                  {biometricStats.latestHrv !== null && (
+                    <span className="biometrics-stat-unit">ms</span>
+                  )}
+                </div>
+                <div className="biometrics-stat-foot">
+                  <span>
+                    {biometricStats.hrvAvg !== null
+                      ? `Moy. ${Math.round(biometricStats.hrvAvg)} ms (${biometricStats.hrvCount} j.)`
+                      : 'En attente de synchro Garmin'}
+                  </span>
+                </div>
+              </div>
+
+              <div className="biometrics-stat-box">
+                <div className="biometrics-stat-head">
+                  <span>FC de repos</span>
+                  <span className={biometricStats.rhrStatus.badgeClass}>
+                    {biometricStats.rhrStatus.label}
+                  </span>
+                </div>
+                <div className="biometrics-stat-val">
+                  {biometricStats.latestRhr !== null
+                    ? Math.round(biometricStats.latestRhr)
+                    : '—'}
+                  {biometricStats.latestRhr !== null && (
+                    <span className="biometrics-stat-unit">bpm</span>
+                  )}
+                </div>
+                <div className="biometrics-stat-foot">
+                  <span>
+                    {biometricStats.rhrAvg !== null
+                      ? `Moy. 30j : ${Math.round(biometricStats.rhrAvg)} bpm`
+                      : 'Profil athlète Intervals.icu'}
+                  </span>
+                </div>
+              </div>
+
+              <div className="biometrics-stat-box">
+                <div className="biometrics-stat-head">
+                  <span>Score sommeil</span>
+                  {biometricStats.sleepScoreAvg !== null && (
+                    <span className="badge">Moy. {biometricStats.sleepScoreAvg}/100</span>
+                  )}
+                </div>
+                <div className="biometrics-stat-val">
+                  {biometricStats.latestSleepScore !== null
+                    ? Math.round(biometricStats.latestSleepScore)
+                    : '—'}
+                  {biometricStats.latestSleepScore !== null && (
+                    <span className="biometrics-stat-unit">/100</span>
+                  )}
+                </div>
+                <div className="biometrics-stat-foot">
+                  <span>
+                    Dernière nuit :{' '}
+                    {biometricStats.latestSleepSecs !== null
+                      ? formatSleepHours(biometricStats.latestSleepSecs)
+                      : '—'}
+                  </span>
+                </div>
+              </div>
+            </div>
+
+            {biometricStats.hasAnyBio ? (
+              <>
+                <div className="chart-legend">
+                  {bioChartMode !== 'rhr' && (
+                    <span className="chart-legend-item">
+                      <span
+                        className="chart-swatch-line"
+                        style={{ background: 'var(--zone-z2)' }}
+                      />
+                      HRV (ms)
+                    </span>
+                  )}
+                  {bioChartMode !== 'hrv' && (
+                    <span className="chart-legend-item">
+                      <span
+                        className="chart-swatch-line"
+                        style={{ background: 'var(--accent)' }}
+                      />
+                      FC repos (bpm)
+                    </span>
+                  )}
+                  {bioChartMode !== 'rhr' && biometricStats.hrvAvg !== null && (
+                    <span className="chart-legend-item">
+                      Moy. HRV {Math.round(biometricStats.hrvAvg)} ms
+                    </span>
+                  )}
+                </div>
+
+                <svg
+                  viewBox={`0 0 ${SLEEP_SVG_W} ${SLEEP_SVG_H}`}
+                  className="health-chart-svg"
+                  role="img"
+                  aria-label="Graphique HRV et fréquence cardiaque de repos sur 30 jours"
+                >
+                  {/* Baseline band (+/- 1 SD) when >= 3 HRV points */}
+                  {bioChartMode !== 'rhr' &&
+                    biometricStats.hrvAvg !== null &&
+                    biometricStats.hrvStd !== null && (
+                      <rect
+                        x={TENDON_PAD_L}
+                        y={bioGeometry.yForHrv(
+                          Math.min(
+                            bioGeometry.hrvHigh,
+                            biometricStats.hrvAvg + Math.max(3, biometricStats.hrvStd)
+                          )
+                        )}
+                        width={TENDON_PLOT_W}
+                        height={Math.max(
+                          6,
+                          bioGeometry.yForHrv(
+                            Math.max(
+                              bioGeometry.hrvLow,
+                              biometricStats.hrvAvg - Math.max(3, biometricStats.hrvStd)
+                            )
+                          ) -
+                            bioGeometry.yForHrv(
+                              Math.min(
+                                bioGeometry.hrvHigh,
+                                biometricStats.hrvAvg + Math.max(3, biometricStats.hrvStd)
+                              )
+                            )
+                        )}
+                        fill="var(--status-ok-soft)"
+                        opacity={0.55}
+                        rx={3}
+                      />
+                    )}
+
+                  {/* Horizontal reference ticks */}
+                  {[0, 0.5, 1].map((frac) => {
+                    const y = SLEEP_PAD_T + SLEEP_PLOT_H * (1 - frac);
+                    const hrvTick = Math.round(
+                      bioGeometry.hrvLow + frac * (bioGeometry.hrvHigh - bioGeometry.hrvLow)
+                    );
+                    const rhrTick = Math.round(
+                      bioGeometry.rhrLow + frac * (bioGeometry.rhrHigh - bioGeometry.rhrLow)
+                    );
+                    return (
+                      <g key={frac}>
+                        <line
+                          x1={TENDON_PAD_L}
+                          x2={TENDON_SVG_W - TENDON_PAD_R}
+                          y1={y}
+                          y2={y}
+                          stroke="var(--border)"
+                          strokeWidth={1}
+                          strokeDasharray="2 3"
+                          opacity={0.75}
+                        />
+                        {bioChartMode !== 'rhr' && (
+                          <text
+                            x={TENDON_PAD_L - 6}
+                            y={y + 3.5}
+                            textAnchor="end"
+                            className="health-chart-axis-text"
+                            style={{ fill: 'var(--zone-z2)' }}
+                          >
+                            {hrvTick}
+                          </text>
+                        )}
+                        {bioChartMode !== 'hrv' && (
+                          <text
+                            x={
+                              bioChartMode === 'rhr'
+                                ? TENDON_PAD_L - 6
+                                : TENDON_SVG_W - TENDON_PAD_R + 4
+                            }
+                            y={y + 3.5}
+                            textAnchor={bioChartMode === 'rhr' ? 'end' : 'start'}
+                            className="health-chart-axis-text"
+                            style={{ fill: 'var(--accent)' }}
+                          >
+                            {rhrTick}
+                          </text>
+                        )}
+                      </g>
+                    );
+                  })}
+
+                  {/* Dashed mean line */}
+                  {bioChartMode !== 'rhr' && biometricStats.hrvAvg !== null && (
+                    <line
+                      x1={TENDON_PAD_L}
+                      x2={TENDON_SVG_W - TENDON_PAD_R}
+                      y1={bioGeometry.yForHrv(biometricStats.hrvAvg)}
+                      y2={bioGeometry.yForHrv(biometricStats.hrvAvg)}
+                      stroke="var(--zone-z2)"
+                      strokeWidth={1.3}
+                      strokeDasharray="5 4"
+                      opacity={0.8}
+                    />
+                  )}
+                  {bioChartMode === 'rhr' && biometricStats.rhrAvg !== null && (
+                    <line
+                      x1={TENDON_PAD_L}
+                      x2={TENDON_SVG_W - TENDON_PAD_R}
+                      y1={bioGeometry.yForRhr(biometricStats.rhrAvg)}
+                      y2={bioGeometry.yForRhr(biometricStats.rhrAvg)}
+                      stroke="var(--accent)"
+                      strokeWidth={1.3}
+                      strokeDasharray="5 4"
+                      opacity={0.8}
+                    />
+                  )}
+
+                  {/* Polylines */}
+                  {bioChartMode !== 'rhr' && bioGeometry.hrvPolyline && (
+                    <polyline
+                      fill="none"
+                      stroke="var(--zone-z2)"
+                      strokeWidth={2.5}
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      points={bioGeometry.hrvPolyline}
+                    />
+                  )}
+                  {bioChartMode !== 'hrv' && bioGeometry.rhrPolyline && (
+                    <polyline
+                      fill="none"
+                      stroke="var(--accent)"
+                      strokeWidth={2.5}
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      points={bioGeometry.rhrPolyline}
+                    />
+                  )}
+
+                  {/* Interactive points */}
+                  {biometricSeries.map((pt) => {
+                    if (pt.hrv === null && pt.restingHR === null) return null;
+                    const cx = tendonX(pt.index);
+                    const isSelected = activeBioPoint?.dateIso === pt.dateIso;
+                    return (
+                      <g
+                        key={pt.dateIso}
+                        style={{ cursor: 'pointer' }}
+                        onClick={() => setSelectedBioDate(pt.dateIso)}
+                        onMouseEnter={() => setSelectedBioDate(pt.dateIso)}
+                      >
+                        <rect
+                          x={cx - 10}
+                          y={SLEEP_PAD_T}
+                          width={20}
+                          height={SLEEP_PLOT_H}
+                          fill="transparent"
+                        />
+                        {isSelected && (
+                          <line
+                            x1={cx}
+                            x2={cx}
+                            y1={SLEEP_PAD_T}
+                            y2={SLEEP_PAD_T + SLEEP_PLOT_H}
+                            stroke="var(--border-strong)"
+                            strokeWidth={1}
+                            strokeDasharray="3 3"
+                          />
+                        )}
+                        {bioChartMode !== 'hrv' && pt.restingHR !== null && (
+                          <circle
+                            cx={cx}
+                            cy={bioGeometry.yForRhr(pt.restingHR)}
+                            r={isSelected ? 6 : 4.5}
+                            fill="var(--accent)"
+                            stroke="var(--surface)"
+                            strokeWidth={1.8}
+                          />
+                        )}
+                        {bioChartMode !== 'rhr' && pt.hrv !== null && (
+                          <circle
+                            cx={cx}
+                            cy={bioGeometry.yForHrv(pt.hrv)}
+                            r={isSelected ? 6 : 4.5}
+                            fill="var(--zone-z2)"
+                            stroke="var(--surface)"
+                            strokeWidth={1.8}
+                          />
+                        )}
+                      </g>
+                    );
+                  })}
+
+                  {/* X axis labels */}
+                  {[0, 7, 14, 21, 29].map((idx) => {
+                    const d = dates30[idx];
+                    if (!d) return null;
+                    return (
+                      <text
+                        key={d}
+                        x={tendonX(idx)}
+                        y={SLEEP_SVG_H - 6}
+                        textAnchor="middle"
+                        className="health-chart-axis-text"
+                      >
+                        {formatDateFr(d, 'short')}
+                      </text>
+                    );
+                  })}
+                </svg>
+              </>
+            ) : (
+              <div className="health-chart-inspect">
+                <span>
+                  En attente des premières mesures HRV et FC de repos depuis Garmin Connect.
+                </span>
+              </div>
+            )}
+
+            <div className="health-chart-inspect">
+              {activeBioPoint &&
+              (activeBioPoint.hrv !== null || activeBioPoint.restingHR !== null) ? (
+                <>
+                  <span>
+                    <HeartPulse
+                      size={14}
+                      aria-hidden="true"
+                      style={{ display: 'inline', verticalAlign: '-2px', marginRight: 5 }}
+                    />
+                    <strong>{formatDateFr(activeBioPoint.dateIso, 'medium')}</strong>
+                  </span>
+                  <span className="mono">
+                    HRV{' '}
+                    <strong>
+                      {activeBioPoint.hrv !== null ? `${Math.round(activeBioPoint.hrv)} ms` : '—'}
+                    </strong>{' '}
+                    · FC repos{' '}
+                    <strong>
+                      {activeBioPoint.restingHR !== null
+                        ? `${Math.round(activeBioPoint.restingHR)} bpm`
+                        : '—'}
+                    </strong>
+                    {activeBioPoint.sleepScore !== null
+                      ? ` · Score ${Math.round(activeBioPoint.sleepScore)}/100`
+                      : ''}
+                  </span>
+                </>
+              ) : (
+                <span>
+                  Clique ou survole un point pour afficher la HRV et la FC de repos du jour.
+                </span>
+              )}
+            </div>
+
+            <details className="biometrics-guide">
+              <summary>Comment lire la HRV et la FC de repos ?</summary>
+              <ul>
+                <li>
+                  <strong>HRV / VFC (en ms) :</strong> reflète l&apos;équilibre de ton système
+                  nerveux autonome. Une valeur stable ou en hausse indique une bonne récupération.
+                </li>
+                <li>
+                  <strong>FC de repos (en bpm) :</strong> une hausse inhabituelle (+3 à +5 bpm sur
+                  plusieurs matins) signale souvent de la fatigue accumulée ou un début de coup de
+                  froid.
+                </li>
+                <li>
+                  <strong>Ligne de base personnelle :</strong> ta montre Garmin affine ta zone
+                  normale après 5 à 14 jours de mesures nocturnes régulières.
+                </li>
+              </ul>
+            </details>
+          </article>
+
           {/* Sleep 30d Chart */}
           <article className="card health-chart-wrap">
             <div className="card-header" style={{ marginBottom: 0 }}>
@@ -1084,6 +1683,9 @@ export function HealthCoachView() {
                   </span>
                   <span className="mono">
                     <strong>{formatSleepHours(activeSleepPoint.sleepSecs)}</strong>
+                    {activeSleepPoint.sleepScore != null
+                      ? ` · Score ${Math.round(activeSleepPoint.sleepScore)}/100`
+                      : ''}
                     {activeSleepPoint.sleepQuality != null
                       ? ` · Qualité ${activeSleepPoint.sleepQuality}/4`
                       : ''}

@@ -118,7 +118,9 @@ export interface WellnessEntry {
   restingHR?: number | null;
   hrv?: number | null;
   sleepSecs?: number | null;
+  sleepScore?: number | null;
   sleepQuality?: number | null;
+  steps?: number | null;
   fatigue?: number | null;
   soreness?: number | null;
   injury?: number | null;

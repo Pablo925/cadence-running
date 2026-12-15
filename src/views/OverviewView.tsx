@@ -274,9 +274,11 @@ export function OverviewView({ onNavigateTab, onOpenStrengthEvent }: OverviewVie
     return { avgSpm: Math.round(sum / values.length), count: values.length };
   }, [activities, todayIso]);
 
-  // KPI 4: Health (Achilles & ITB) + Sleep
+  // KPI 4: Health (HRV, Resting HR, Sleep & Tendon check-in)
   const healthSnapshot = useMemo(() => {
-    const sortedDesc = [...wellness].sort((a, b) => b.id.localeCompare(a.id));
+    const upToToday = wellness.filter((w) => w.id <= todayIso);
+    const pool = upToToday.length > 0 ? upToToday : wellness;
+    const sortedDesc = [...pool].sort((a, b) => b.id.localeCompare(a.id));
 
     let latestCheckin: {
       entry: WellnessEntry;
@@ -296,12 +298,21 @@ export function OverviewView({ onNavigateTab, onOpenStrengthEvent }: OverviewVie
     }
 
     const latestSleep = sortedDesc.find((w) => w.sleepSecs != null && w.sleepSecs > 0) ?? null;
+    const latestSleepScore =
+      sortedDesc.find((w) => w.sleepScore != null && w.sleepScore > 0) ?? null;
+    const latestHrv = sortedDesc.find((w) => w.hrv != null && w.hrv > 0) ?? null;
+    const latestRestingHrEntry =
+      sortedDesc.find((w) => w.restingHR != null && w.restingHR > 0) ?? null;
+    const restingHrValue = latestRestingHrEntry?.restingHR ?? athlete?.icu_resting_hr ?? null;
 
     return {
       latestCheckin,
       latestSleep,
+      latestSleepScore,
+      latestHrv,
+      restingHrValue,
     };
-  }, [wellness]);
+  }, [athlete?.icu_resting_hr, todayIso, wellness]);
 
   // Coach note or latest commented wellness
   const latestCoachBrief = useMemo(() => {
@@ -742,17 +753,28 @@ export function OverviewView({ onNavigateTab, onOpenStrengthEvent }: OverviewVie
             </div>
           </div>
 
-          {/* KPI 4: Health & Sleep */}
+          {/* KPI 4: Health, Biometrics & Sleep */}
           <div className="kpi-card">
             <div className="kpi-label">
-              <span>Santé &amp; Sommeil</span>
+              <span>Santé &amp; Récupération</span>
               <HeartPulse size={15} color="var(--status-alert)" aria-hidden="true" />
             </div>
-            <div className="kpi-value" style={{ fontSize: '1.12rem', lineHeight: 1.3 }}>
-              {healthSnapshot.latestCheckin ? (
+            <div className="kpi-value" style={{ fontSize: '1.08rem', lineHeight: 1.3 }}>
+              {healthSnapshot.latestHrv?.hrv != null || healthSnapshot.restingHrValue != null ? (
                 <>
-                  Achille{' '}
-                  {healthSnapshot.latestCheckin.meta.achillesPain ?? '—'}/10 · ITB{' '}
+                  {healthSnapshot.latestHrv?.hrv != null
+                    ? `HRV ${Math.round(healthSnapshot.latestHrv.hrv)} ms`
+                    : ''}
+                  {healthSnapshot.latestHrv?.hrv != null && healthSnapshot.restingHrValue != null
+                    ? ' · '
+                    : ''}
+                  {healthSnapshot.restingHrValue != null
+                    ? `FC ${Math.round(healthSnapshot.restingHrValue)} bpm`
+                    : ''}
+                </>
+              ) : healthSnapshot.latestCheckin ? (
+                <>
+                  Achille {healthSnapshot.latestCheckin.meta.achillesPain ?? '—'}/10 · ITB{' '}
                   {healthSnapshot.latestCheckin.meta.itbPain ?? '—'}/10
                 </>
               ) : (
@@ -762,14 +784,21 @@ export function OverviewView({ onNavigateTab, onOpenStrengthEvent }: OverviewVie
             <div className="overview-kpi-footer">
               <span className="kpi-meta" style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
                 <Moon size={13} aria-hidden="true" />
-                Sommeil : {formatSleepHours(healthSnapshot.latestSleep?.sleepSecs)}
+                {formatSleepHours(healthSnapshot.latestSleep?.sleepSecs)}
+                {healthSnapshot.latestSleepScore?.sleepScore != null
+                  ? ` · ${Math.round(healthSnapshot.latestSleepScore.sleepScore)}/100`
+                  : ''}
+                {healthSnapshot.latestCheckin &&
+                (healthSnapshot.latestHrv?.hrv != null || healthSnapshot.restingHrValue != null)
+                  ? ` · Ach. ${healthSnapshot.latestCheckin.meta.achillesPain ?? '—'}/10`
+                  : ''}
               </span>
               <button
                 type="button"
                 className="overview-kpi-link"
                 onClick={() => onNavigateTab('health')}
               >
-                Check-in
+                Détails
                 <ArrowRight size={13} aria-hidden="true" />
               </button>
             </div>
