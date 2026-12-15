@@ -1,4 +1,4 @@
-const CACHE_NAME = 'cadence-run-v4';
+const CACHE_NAME = 'cadence-run-v5';
 const APP_SHELL = [
   './',
   './index.html',
@@ -33,8 +33,12 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Network-first for snapshot.json and navigation HTML so updates arrive immediately
-  if (url.pathname.endsWith('snapshot.json') || request.mode === 'navigate') {
+  // Network-first for snapshot.json, manifest, and navigation HTML so updates arrive immediately
+  if (
+    url.pathname.endsWith('snapshot.json') ||
+    url.pathname.endsWith('manifest.webmanifest') ||
+    request.mode === 'navigate'
+  ) {
     event.respondWith(
       fetch(request)
         .then((response) => {
