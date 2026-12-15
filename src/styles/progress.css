@@ -1,0 +1,795 @@
+/* Progress & Activities Module — Warm Daylight Editorial Athletics */
+
+.progress-header-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+/* 5-metric summary grid (2 cols mobile, 3 tablet, 5 desktop) */
+.progress-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.progress-kpi-grid > .kpi-card:last-child {
+  grid-column: span 2;
+}
+
+@media (min-width: 720px) {
+  .progress-kpi-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 14px;
+  }
+
+  .progress-kpi-grid > .kpi-card:last-child {
+    grid-column: auto;
+  }
+}
+
+@media (min-width: 1100px) {
+  .progress-kpi-grid {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+}
+
+.progress-kpi-icon {
+  color: var(--accent);
+  flex-shrink: 0;
+}
+
+/* Analytics Charts Grid */
+.progress-charts-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 16px;
+}
+
+@media (min-width: 900px) {
+  .progress-charts-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.progress-chart-card {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+/* History Card & Filter Bar */
+.progress-history-toolbar {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+@media (min-width: 760px) {
+  .progress-history-toolbar {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+  }
+}
+
+.progress-search-wrap {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  max-width: 420px;
+}
+
+.progress-search-icon {
+  position: absolute;
+  left: 12px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--text-muted);
+  pointer-events: none;
+}
+
+.progress-search-input {
+  padding-left: 36px;
+  padding-right: 34px;
+}
+
+.progress-search-clear {
+  position: absolute;
+  right: 8px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 24px;
+  height: 24px;
+  border: none;
+  border-radius: 50%;
+  background: var(--surface-2);
+  color: var(--text-secondary);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.progress-search-clear:hover {
+  color: var(--text);
+}
+
+.progress-history-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.progress-rpe-select {
+  width: auto;
+  min-width: 150px;
+  padding: 7px 12px;
+  min-height: 34px;
+  font-size: 0.81rem;
+  font-weight: 600;
+  border-radius: var(--radius-pill);
+}
+
+/* Desktop Activities Table */
+.progress-table-wrap {
+  display: none;
+  width: 100%;
+  overflow-x: auto;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+}
+
+@media (min-width: 760px) {
+  .progress-table-wrap {
+    display: block;
+  }
+}
+
+.progress-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.86rem;
+  text-align: left;
+}
+
+.progress-table thead th {
+  padding: 11px 12px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--text-secondary);
+  background: var(--surface-2);
+  border-bottom: 1px solid var(--border);
+  white-space: nowrap;
+}
+
+.progress-table thead th.is-num,
+.progress-table tbody td.is-num {
+  text-align: right;
+}
+
+.progress-table tbody tr {
+  border-bottom: 1px solid var(--border);
+  cursor: pointer;
+  transition: background-color 0.12s ease;
+}
+
+.progress-table tbody tr:last-child {
+  border-bottom: none;
+}
+
+.progress-table tbody tr:hover {
+  background: var(--surface-2);
+}
+
+.progress-table tbody tr:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.progress-table tbody td {
+  padding: 11px 12px;
+  vertical-align: middle;
+  color: var(--text);
+}
+
+.progress-date-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  white-space: nowrap;
+}
+
+.progress-date-main {
+  font-weight: 600;
+  color: var(--text);
+}
+
+.progress-date-sub {
+  font-size: 0.74rem;
+  color: var(--text-muted);
+}
+
+.progress-name-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 180px;
+  max-width: 300px;
+}
+
+.progress-name-title {
+  font-weight: 600;
+  color: var(--text);
+  line-height: 1.3;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  display: -webkit-box;
+  -webkit-line-clamp: 1;
+  -webkit-box-orient: vertical;
+}
+
+.progress-name-tags {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+}
+
+.progress-sport-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 7px;
+  border-radius: var(--radius-pill);
+  font-size: 0.7rem;
+  font-weight: 600;
+  background: var(--surface-2);
+  color: var(--text-secondary);
+  border: 1px solid var(--border);
+}
+
+.progress-sport-tag.is-run {
+  background: var(--accent-soft);
+  color: var(--accent-text);
+  border-color: transparent;
+}
+
+.progress-paired-dot {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 0.7rem;
+  font-weight: 600;
+  color: var(--zone-z2);
+}
+
+.progress-note-dot {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 0.7rem;
+  color: var(--text-muted);
+}
+
+.progress-feedback-cell {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+
+.progress-feel-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: var(--radius-pill);
+  font-size: 0.73rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.progress-feel-pill.is-good {
+  background: var(--status-ok-soft);
+  color: var(--status-ok);
+}
+
+.progress-feel-pill.is-neutral {
+  background: var(--status-warn-soft);
+  color: var(--status-warn);
+}
+
+.progress-feel-pill.is-hard {
+  background: var(--status-alert-soft);
+  color: var(--status-alert);
+}
+
+.progress-rpe-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 7px;
+  border-radius: var(--radius-pill);
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  font-weight: 700;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  color: var(--text-secondary);
+  white-space: nowrap;
+}
+
+.progress-missing-feedback {
+  font-size: 0.74rem;
+  font-weight: 600;
+  color: var(--accent-text);
+  padding: 2px 8px;
+  border-radius: var(--radius-pill);
+  background: var(--accent-soft);
+  white-space: nowrap;
+}
+
+/* Mobile Compact Touch Cards (<760px, Pixel 11 Pro) */
+.progress-mobile-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+@media (min-width: 760px) {
+  .progress-mobile-list {
+    display: none;
+  }
+}
+
+.progress-mobile-card {
+  width: 100%;
+  text-align: left;
+  padding: 13px 14px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border);
+  background: var(--surface);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.progress-mobile-card:active {
+  background: var(--surface-2);
+  border-color: var(--border-strong);
+}
+
+.progress-mobile-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.progress-mobile-date {
+  font-size: 0.76rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
+.progress-mobile-title {
+  font-family: var(--font-display);
+  font-size: 0.98rem;
+  font-weight: 700;
+  color: var(--text);
+  line-height: 1.25;
+}
+
+.progress-mobile-metrics {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border);
+}
+
+.progress-mobile-stat {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+
+.progress-mobile-stat-label {
+  font-size: 0.68rem;
+  font-weight: 600;
+  color: var(--text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.progress-mobile-stat-val {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: var(--text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.progress-mobile-bottom {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.progress-empty-state {
+  padding: 28px 16px;
+  border-radius: var(--radius-md);
+  background: var(--surface-2);
+  border: 1px dashed var(--border-strong);
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  color: var(--text-secondary);
+}
+
+/* Activity Detail Modal */
+.activity-modal-header-main {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.activity-modal-badges {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.activity-modal-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+  font-size: 0.82rem;
+  color: var(--text-secondary);
+}
+
+.activity-modal-meta-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+/* Key Metrics Grid inside Modal */
+.activity-metrics-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+@media (min-width: 560px) {
+  .activity-metrics-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+.activity-metric-tile {
+  padding: 11px 12px;
+  border-radius: 12px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.activity-metric-label {
+  font-size: 0.71rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--text-secondary);
+}
+
+.activity-metric-val {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 0.98rem;
+  font-weight: 700;
+  color: var(--text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.activity-metric-sub {
+  font-size: 0.72rem;
+  color: var(--text-muted);
+}
+
+/* Planned vs Actual Comparison Box */
+.activity-compare-card {
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.activity-compare-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.activity-compare-title {
+  font-family: var(--font-display);
+  font-size: 0.96rem;
+  font-weight: 700;
+  color: var(--text);
+}
+
+.activity-compare-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 8px;
+}
+
+@media (min-width: 560px) {
+  .activity-compare-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+.activity-compare-item {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.activity-compare-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 0.8rem;
+  color: var(--text-secondary);
+}
+
+.activity-compare-row strong {
+  font-family: var(--font-mono);
+  color: var(--text);
+}
+
+.activity-compare-delta {
+  font-family: var(--font-mono);
+  font-size: 0.74rem;
+  font-weight: 700;
+}
+
+/* Modal Section Blocks */
+.activity-modal-section {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.activity-section-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.activity-section-title {
+  font-family: var(--font-display);
+  font-size: 0.96rem;
+  font-weight: 700;
+  color: var(--text);
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+
+/* Feel 1-5 Selector */
+.feel-selector-grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.feel-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  padding: 8px 4px;
+  min-height: 54px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  color: var(--text-secondary);
+  transition: all 0.14s ease;
+}
+
+.feel-btn:hover {
+  border-color: var(--border-strong);
+  color: var(--text);
+}
+
+.feel-btn-num {
+  font-family: var(--font-mono);
+  font-size: 0.95rem;
+  font-weight: 700;
+  line-height: 1.1;
+}
+
+.feel-btn-label {
+  font-size: 0.69rem;
+  font-weight: 600;
+  line-height: 1.15;
+  text-align: center;
+}
+
+.feel-btn.is-active.is-good {
+  background: var(--status-ok-soft);
+  border-color: var(--status-ok);
+  color: var(--status-ok);
+}
+
+.feel-btn.is-active.is-neutral {
+  background: var(--status-warn-soft);
+  border-color: var(--status-warn);
+  color: var(--status-warn);
+}
+
+.feel-btn.is-active.is-hard {
+  background: var(--status-alert-soft);
+  border-color: var(--status-alert);
+  color: var(--status-alert);
+}
+
+/* RPE 1-10 Compact Tactile Selector */
+.rpe-selector-grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 6px;
+}
+
+@media (min-width: 560px) {
+  .rpe-selector-grid {
+    grid-template-columns: repeat(10, minmax(0, 1fr));
+  }
+}
+
+.rpe-btn {
+  height: 38px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  color: var(--text-secondary);
+  font-family: var(--font-mono);
+  font-size: 0.88rem;
+  font-weight: 700;
+  transition: all 0.14s ease;
+}
+
+.rpe-btn:hover {
+  border-color: var(--border-strong);
+  color: var(--text);
+}
+
+.rpe-btn.is-active.is-easy {
+  background: var(--status-ok-soft);
+  border-color: var(--status-ok);
+  color: var(--status-ok);
+}
+
+.rpe-btn.is-active.is-moderate {
+  background: var(--status-warn-soft);
+  border-color: var(--status-warn);
+  color: var(--status-warn);
+}
+
+.rpe-btn.is-active.is-hard {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+  color: var(--accent-text);
+}
+
+.rpe-btn.is-active.is-max {
+  background: var(--status-alert-soft);
+  border-color: var(--status-alert);
+  color: var(--status-alert);
+}
+
+.activity-form-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+/* Comments Thread */
+.activity-comments-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.activity-comment-item {
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.activity-comment-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 0.75rem;
+  color: var(--text-secondary);
+}
+
+.activity-comment-author {
+  font-weight: 700;
+  color: var(--text);
+}
+
+.activity-comment-body {
+  font-size: 0.86rem;
+  color: var(--text);
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.activity-comment-form {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+@media (min-width: 560px) {
+  .activity-comment-form {
+    flex-direction: row;
+    align-items: flex-end;
+  }
+}
+
+.activity-comment-input {
+  flex: 1;
+  min-height: 42px;
+}

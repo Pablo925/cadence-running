@@ -1,0 +1,652 @@
+/* Editorial Studio Exercise Media & Apple Fitness Muscle Balance */
+
+/* Remove colored side stripe on hero card without touching strength.css */
+.strength-plan-hero {
+  border-left: 1px solid var(--border);
+}
+
+/* Studio Illustration Card */
+.ex-media-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.ex-media-card.is-compact {
+  gap: 8px;
+}
+
+.ex-media-frame {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  background: #f7f5f0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  overflow: hidden;
+  box-shadow: var(--shadow-sm);
+}
+
+.ex-media-card.is-compact .ex-media-frame {
+  border-radius: var(--radius-sm);
+}
+
+.ex-media-img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  user-select: none;
+  -webkit-user-drag: none;
+}
+
+/* Interactive Left (Start) / Right (Effort) Spotlight Halves */
+.ex-media-split {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+}
+
+.ex-media-half {
+  position: relative;
+  border: none;
+  padding: 0;
+  margin: 0;
+  background: transparent;
+  cursor: pointer;
+  appearance: none;
+  outline: none;
+}
+
+.ex-media-half::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: rgba(247, 245, 240, 0.48);
+  opacity: 0;
+  transition: opacity 350ms ease;
+  pointer-events: none;
+}
+
+.ex-media-half.is-dimmed::before {
+  opacity: 1;
+}
+
+.ex-media-half::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 3px;
+  background: var(--accent);
+  opacity: 0;
+  transform: scaleX(0.85);
+  transition: opacity 260ms ease, transform 260ms ease;
+  pointer-events: none;
+}
+
+.ex-media-half.is-active::after {
+  opacity: 0.9;
+  transform: scaleX(1);
+}
+
+.ex-media-half:focus-visible {
+  box-shadow: inset 0 0 0 2px var(--accent);
+}
+
+/* 60fps Tempo Progress Bar */
+.ex-tempo-bar-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.ex-tempo-track {
+  position: relative;
+  width: 100%;
+  height: 6px;
+  border-radius: var(--radius-pill);
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  overflow: visible;
+}
+
+.ex-tempo-fill {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  border-radius: var(--radius-pill);
+  background: linear-gradient(90deg, var(--zone-strength), var(--accent));
+  will-change: width;
+}
+
+.ex-tempo-fill.is-holding {
+  animation: ex-tempo-pulse 1.1s ease-in-out infinite;
+}
+
+.ex-tempo-thumb {
+  position: absolute;
+  top: 50%;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--accent);
+  border: 2px solid var(--surface);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.24);
+  transform: translate(-50%, -50%);
+  will-change: left;
+  pointer-events: none;
+}
+
+@keyframes ex-tempo-pulse {
+  0%,
+  100% {
+    opacity: 1;
+    filter: brightness(1);
+  }
+  50% {
+    opacity: 0.72;
+    filter: brightness(1.12);
+  }
+}
+
+.ex-tempo-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 0.74rem;
+  color: var(--text-secondary);
+}
+
+.ex-tempo-stage-label {
+  font-family: var(--font-mono);
+  font-weight: 700;
+  color: var(--accent-text);
+  letter-spacing: 0.02em;
+}
+
+.ex-tempo-stage-label.is-idle {
+  color: var(--text-secondary);
+  font-weight: 600;
+}
+
+/* Caption & Sober Controls Outside the Photo */
+.ex-media-caption {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+  padding: 0 2px;
+}
+
+.ex-media-caption-text {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.ex-media-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.ex-media-controls-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.ex-compact-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.ex-compact-seg {
+  display: inline-flex;
+  gap: 2px;
+  padding: 2px;
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+}
+
+.ex-compact-seg-btn {
+  border: none;
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: 0.74rem;
+  font-weight: 600;
+  padding: 4px 8px;
+  border-radius: 6px;
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.ex-compact-seg-btn.is-active {
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: var(--shadow-sm);
+}
+
+.ex-compact-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.ex-compact-action-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 28px;
+  padding: 4px 8px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text-secondary);
+  font-size: 0.74rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: border-color 0.15s ease, color 0.15s ease, background-color 0.15s ease;
+}
+
+.ex-compact-action-btn:hover {
+  border-color: var(--border-strong);
+  color: var(--text);
+}
+
+.ex-compact-action-btn.is-playing {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+  color: var(--accent-text);
+}
+
+/* Lightbox Modal */
+.ex-lightbox-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: calc(var(--z-modal) + 25);
+  background: rgba(15, 17, 19, 0.72);
+  backdrop-filter: blur(6px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+}
+
+.ex-lightbox-panel {
+  width: 100%;
+  max-width: 960px;
+  max-height: 92dvh;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-xl);
+  box-shadow: var(--shadow-lg);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.ex-lightbox-legends {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 10px;
+}
+
+@media (min-width: 600px) {
+  .ex-lightbox-legends {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+.ex-lightbox-legend-card {
+  padding: 10px 12px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.18s ease, background-color 0.18s ease;
+}
+
+.ex-lightbox-legend-card:hover {
+  border-color: var(--border-strong);
+}
+
+.ex-lightbox-legend-card.is-active {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.ex-lightbox-legend-kicker {
+  font-family: var(--font-mono);
+  font-size: 0.73rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--text-secondary);
+}
+
+.ex-lightbox-legend-card.is-active .ex-lightbox-legend-kicker {
+  color: var(--accent-text);
+}
+
+.ex-lightbox-legend-text {
+  font-size: 0.86rem;
+  font-weight: 600;
+  color: var(--text);
+}
+
+/* Apple Fitness Muscle Balance Dashboard */
+.fitness-balance-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 16px;
+}
+
+@media (min-width: 940px) {
+  .fitness-balance-grid {
+    grid-template-columns: 0.96fr 1.04fr;
+    align-items: start;
+  }
+}
+
+.fitness-left-col,
+.fitness-right-col {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.fitness-ring-card {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.fitness-ring-hero {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  flex-wrap: wrap;
+}
+
+.fitness-ring-box {
+  position: relative;
+  width: 124px;
+  height: 124px;
+  flex-shrink: 0;
+}
+
+.fitness-ring-svg {
+  width: 124px;
+  height: 124px;
+  transform: rotate(-90deg);
+}
+
+.fitness-ring-track {
+  fill: none;
+  stroke: var(--surface-2);
+  stroke-width: 10;
+}
+
+.fitness-ring-planned {
+  fill: none;
+  stroke: var(--zone-strength);
+  stroke-opacity: 0.28;
+  stroke-width: 10;
+  stroke-linecap: round;
+  transition: stroke-dashoffset 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.fitness-ring-progress {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 10;
+  stroke-linecap: round;
+  transition: stroke-dashoffset 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.fitness-ring-center {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 12px;
+}
+
+.fitness-ring-pct {
+  font-family: var(--font-mono);
+  font-size: 1.45rem;
+  font-weight: 800;
+  line-height: 1.05;
+  color: var(--text);
+}
+
+.fitness-ring-sub {
+  font-size: 0.67rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+  margin-top: 2px;
+}
+
+.fitness-ring-stats {
+  flex: 1;
+  min-width: 190px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.fitness-ring-headline {
+  font-size: 0.96rem;
+  font-weight: 700;
+  color: var(--text);
+}
+
+.fitness-ring-caption {
+  font-size: 0.83rem;
+  color: var(--text-secondary);
+}
+
+.fitness-ring-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.fitness-chain-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.fitness-chain-card {
+  width: 100%;
+  padding: 12px 14px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border);
+  background: var(--surface);
+  text-align: left;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  cursor: pointer;
+  transition: border-color 0.16s ease, box-shadow 0.16s ease, background-color 0.16s ease;
+}
+
+.fitness-chain-card:hover {
+  border-color: var(--border-strong);
+  background: var(--surface-2);
+}
+
+.fitness-chain-card.is-selected {
+  border-color: var(--accent);
+  background: var(--surface);
+  box-shadow: var(--shadow-sm);
+}
+
+.fitness-chain-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.fitness-chain-name-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.fitness-chain-name {
+  font-weight: 700;
+  font-size: 0.9rem;
+  color: var(--text);
+}
+
+.fitness-chain-count {
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  color: var(--text-secondary);
+}
+
+.fitness-chain-track {
+  position: relative;
+  height: 8px;
+  border-radius: var(--radius-pill);
+  background: var(--surface-2);
+  overflow: hidden;
+}
+
+.fitness-chain-planned {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  border-radius: var(--radius-pill);
+  background: var(--border-strong);
+  transition: width 0.35s ease;
+}
+
+.fitness-chain-done {
+  position: relative;
+  height: 100%;
+  border-radius: var(--radius-pill);
+  transition: width 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.fitness-chain-done.is-rehab {
+  background: var(--accent);
+}
+
+.fitness-chain-done.is-runner {
+  background: var(--zone-strength);
+}
+
+.fitness-ex-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.fitness-ex-row {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.16s ease, background-color 0.16s ease;
+}
+
+.fitness-ex-row:hover {
+  border-color: var(--border-strong);
+  background: var(--surface);
+}
+
+.fitness-ex-thumb-wrap {
+  width: 112px;
+  aspect-ratio: 16 / 9;
+  flex-shrink: 0;
+  border-radius: var(--radius-sm);
+  background: #f7f5f0;
+  border: 1px solid var(--border);
+  overflow: hidden;
+}
+
+.fitness-ex-thumb {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.fitness-ex-body {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.fitness-ex-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  font-weight: 700;
+  font-size: 0.87rem;
+  color: var(--text);
+}
+
+.fitness-ex-meta {
+  font-size: 0.76rem;
+  color: var(--text-secondary);
+}
+
+.fitness-ex-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 0.79rem;
+  font-weight: 600;
+  color: var(--accent-text);
+  flex-shrink: 0;
+}
+
+@media (max-width: 480px) {
+  .fitness-ex-thumb-wrap {
+    width: 92px;
+  }
+
+  .fitness-ex-action-label {
+    display: none;
+  }
+}

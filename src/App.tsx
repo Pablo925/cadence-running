@@ -1,0 +1,242 @@
+import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { Eye, EyeOff, KeyRound, Moon, RefreshCw, ShieldCheck, Sun, TrendingUp } from 'lucide-react';
+import { AppShell } from './components/layout/AppShell';
+import { SettingsModal } from './components/settings/SettingsModal';
+import { useTraining } from './context/TrainingContext';
+import type { AppTab, CalendarEvent } from './types/training';
+import { HealthCoachView } from './views/HealthCoachView';
+import { OverviewView } from './views/OverviewView';
+import { PlanningView } from './views/PlanningView';
+import { ProgressView } from './views/ProgressView';
+import { StrengthView } from './views/StrengthView';
+
+function WelcomeConnectScreen() {
+  const { connectApiKey, isSyncing, syncError, theme, toggleTheme } = useTraining();
+  const [apiKeyInput, setApiKeyInput] = useState('');
+  const [showKey, setShowKey] = useState(false);
+  const [localError, setLocalError] = useState<string | null>(null);
+
+  const handleSubmit = async (e: FormEvent) => {
+    e.preventDefault();
+    const trimmed = apiKeyInput.trim();
+    if (!trimmed) {
+      setLocalError('Colle ta clé API Intervals.icu pour continuer.');
+      return;
+    }
+    setLocalError(null);
+    const res = await connectApiKey(trimmed);
+    if (!res.ok) {
+      setLocalError(res.error ?? 'Impossible de vérifier cette clé API.');
+    }
+  };
+
+  const displayError = localError ?? syncError;
+
+  return (
+    <div
+      style={{
+        minHeight: '100dvh',
+        display: 'grid',
+        placeItems: 'center',
+        padding: '24px 16px',
+        background: 'var(--bg)',
+      }}
+    >
+      <div className="card" style={{ maxWidth: 460, width: '100%', padding: 26 }}>
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            marginBottom: 20,
+          }}
+        >
+          <div className="brand-lockup">
+            <div className="brand-mark" aria-hidden="true">
+              <TrendingUp size={18} strokeWidth={2.4} />
+            </div>
+            <div className="brand-text">
+              <span className="brand-title">Cadence</span>
+              <span className="brand-subtitle">Tableau de bord running</span>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            className="icon-btn"
+            onClick={toggleTheme}
+            aria-label={theme === 'light' ? 'Activer le thème sombre' : 'Activer le thème clair'}
+          >
+            {theme === 'light' ? <Moon size={17} /> : <Sun size={17} />}
+          </button>
+        </div>
+
+        <h1 style={{ fontSize: '1.48rem', marginBottom: 8 }}>
+          Connecte ton compte Intervals.icu
+        </h1>
+        <p className="view-subtitle" style={{ marginBottom: 18 }}>
+          Accède à tes séances planifiées, tes courbes de charge/récupération, tes 13 guides
+          visuels de renforcement et ton suivi santé en temps réel.
+        </p>
+
+        <form onSubmit={(e) => void handleSubmit(e)} style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+          <div className="field-group">
+            <label htmlFor="welcome-api-key" className="field-label">
+              Clé API personnelle Intervals.icu
+            </label>
+            <div style={{ display: 'flex', gap: 8 }}>
+              <input
+                id="welcome-api-key"
+                type={showKey ? 'text' : 'password'}
+                className="input mono"
+                value={apiKeyInput}
+                onChange={(e) => setApiKeyInput(e.target.value)}
+                placeholder="Colle ta clé API ici…"
+                autoComplete="off"
+                spellCheck={false}
+              />
+              <button
+                type="button"
+                className="icon-btn"
+                style={{ width: 42, height: 42, flexShrink: 0 }}
+                onClick={() => setShowKey((prev) => !prev)}
+                aria-label={showKey ? 'Masquer la clé API' : 'Afficher la clé API'}
+              >
+                {showKey ? <EyeOff size={17} /> : <Eye size={17} />}
+              </button>
+            </div>
+            <span style={{ fontSize: '0.79rem', color: 'var(--text-secondary)' }}>
+              Où la trouver : Intervals.icu → Paramètres → <strong>Developer Settings</strong> → API Key.
+            </span>
+          </div>
+
+          {displayError && (
+            <div className="notice-banner is-alert" role="alert">
+              <span>{displayError}</span>
+            </div>
+          )}
+
+          <button
+            type="submit"
+            className="btn btn-primary"
+            disabled={isSyncing}
+            style={{ width: '100%', minHeight: 44 }}
+          >
+            {isSyncing ? (
+              <RefreshCw size={16} className="spin-icon" />
+            ) : (
+              <KeyRound size={16} />
+            )}
+            <span>{isSyncing ? 'Connexion et synchronisation…' : 'Connecter & synchroniser'}</span>
+          </button>
+        </form>
+
+        <div
+          style={{
+            marginTop: 18,
+            paddingTop: 14,
+            borderTop: '1px solid var(--border)',
+            display: 'flex',
+            alignItems: 'flex-start',
+            gap: 10,
+            fontSize: '0.8rem',
+            color: 'var(--text-secondary)',
+          }}
+        >
+          <ShieldCheck size={17} style={{ color: 'var(--status-ok)', flexShrink: 0, marginTop: 1 }} />
+          <span>
+            Confidentialité : ta clé API reste stockée uniquement dans ce navigateur ({' '}
+            <code>localStorage</code>). Aucune donnée personnelle ni clé n&apos;est hébergée sur
+            GitHub.
+          </span>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export function App() {
+  const { loading, athlete } = useTraining();
+  const [activeTab, setActiveTab] = useState<AppTab>('overview');
+  const [isSettingsOpen, setIsSettingsOpen] = useState(false);
+  const [pendingStrengthEvent, setPendingStrengthEvent] = useState<CalendarEvent | null>(null);
+  const [pendingExerciseId, setPendingExerciseId] = useState<string | null>(null);
+
+  useEffect(() => {
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }, [activeTab]);
+
+  const handleSelectTab = useCallback((tab: AppTab) => {
+    setActiveTab(tab);
+  }, []);
+
+  const handleOpenStrengthEvent = useCallback((event: CalendarEvent) => {
+    setPendingStrengthEvent(event);
+    setPendingExerciseId(null);
+    setActiveTab('strength');
+  }, []);
+
+  const handleClearStrengthInitial = useCallback(() => {
+    setPendingStrengthEvent(null);
+    setPendingExerciseId(null);
+  }, []);
+
+  if (loading && !athlete) {
+    return (
+      <div
+        style={{
+          minHeight: '100dvh',
+          display: 'grid',
+          placeItems: 'center',
+          padding: 24,
+          background: 'var(--bg)',
+        }}
+      >
+        <div className="card" style={{ maxWidth: 420, width: '100%', textAlign: 'center' }}>
+          <div style={{ display: 'flex', justifyContent: 'center', marginBottom: 12 }}>
+            <RefreshCw size={26} className="spin-icon" style={{ color: 'var(--accent)' }} />
+          </div>
+          <h2>Chargement de Cadence</h2>
+          <p className="view-subtitle">
+            Synchronisation de ton plan et de tes séances…
+          </p>
+        </div>
+      </div>
+    );
+  }
+
+  if (!athlete && !loading) {
+    return <WelcomeConnectScreen />;
+  }
+
+  return (
+    <AppShell
+      activeTab={activeTab}
+      onSelectTab={handleSelectTab}
+      onOpenSettings={() => setIsSettingsOpen(true)}
+    >
+      {activeTab === 'overview' && (
+        <OverviewView
+          onNavigateTab={handleSelectTab}
+          onOpenStrengthEvent={handleOpenStrengthEvent}
+        />
+      )}
+      {activeTab === 'planning' && (
+        <PlanningView onOpenStrengthEvent={handleOpenStrengthEvent} />
+      )}
+      {activeTab === 'progress' && <ProgressView />}
+      {activeTab === 'strength' && (
+        <StrengthView
+          initialExerciseId={pendingExerciseId}
+          initialRoutineEvent={pendingStrengthEvent}
+          onClearInitial={handleClearStrengthInitial}
+        />
+      )}
+      {activeTab === 'health' && <HealthCoachView />}
+
+      <SettingsModal isOpen={isSettingsOpen} onClose={() => setIsSettingsOpen(false)} />
+    </AppShell>
+  );
+}
+
+export default App;
