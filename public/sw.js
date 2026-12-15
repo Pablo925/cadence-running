@@ -1,4 +1,4 @@
-const CACHE_NAME = 'cadence-run-v3';
+const CACHE_NAME = 'cadence-run-v4';
 const APP_SHELL = [
   './',
   './index.html',

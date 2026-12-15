@@ -1,6 +1,7 @@
 :root,
 [data-theme='light'],
 #root {
+  color-scheme: light;
   /* Clean Daylight Editorial Athletics — Soft Warm Alabaster & Terracotta */
   --bg: #F7F6F2;
   --surface: #FFFFFF;
@@ -65,6 +66,7 @@
 
 [data-theme='dark'],
 [data-theme='dark'] #root {
+  color-scheme: dark;
   --bg: #0D0F12;
   --surface: #15181E;
   --surface-2: #1C2028;

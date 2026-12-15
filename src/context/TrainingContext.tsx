@@ -41,6 +41,10 @@ const LS_LOCAL_STRENGTH_LOGS = 'cadence_local_strength_logs';
 const LS_LOCAL_ACT_FEEDBACK = 'cadence_local_act_feedback';
 const LS_LOCAL_ACT_MESSAGES = 'cadence_local_act_messages';
 const LS_THEME = 'cadence_theme';
+const THEME_COLORS: Record<ThemeMode, string> = {
+  light: '#FFFFFF',
+  dark: '#15181E',
+};
 
 interface LocalWellnessPatch extends Partial<WellnessEntry> {
   _pending?: boolean;
@@ -176,6 +180,23 @@ export function TrainingProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', theme);
+    document.documentElement.style.colorScheme = theme;
+
+    let themeColorMeta = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
+    if (!themeColorMeta) {
+      themeColorMeta = document.createElement('meta');
+      themeColorMeta.name = 'theme-color';
+      document.head.appendChild(themeColorMeta);
+    }
+    themeColorMeta.setAttribute('content', THEME_COLORS[theme]);
+
+    const appleBarMeta = document.querySelector<HTMLMetaElement>(
+      'meta[name="apple-mobile-web-app-status-bar-style"]'
+    );
+    if (appleBarMeta) {
+      appleBarMeta.setAttribute('content', theme === 'dark' ? 'black-translucent' : 'default');
+    }
+
     try {
       window.localStorage.setItem(LS_THEME, theme);
     } catch {
