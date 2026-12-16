@@ -32,6 +32,11 @@ import {
 import { analyzeReadiness, formatSignedTsb } from '../utils/readinessHelper';
 import { parseCoachComments } from '../utils/coachCodec';
 import {
+  buildTodayAndUpcomingSummary,
+  isRunType,
+  isStrengthEvent,
+} from '../utils/sessionMatching';
+import {
   estimateEventDistanceMeters,
   extractObjectiveLine,
   matchStrengthExercises,
@@ -62,21 +67,27 @@ function addDaysIso(dateIso: string, days: number): string {
   return `${yy}-${mm}-${dd}`;
 }
 
-function isRunType(type?: string | null): boolean {
-  return type === 'Run' || type === 'VirtualRun' || type === 'TrailRun';
-}
-
-function isStrengthEvent(event: CalendarEvent): boolean {
-  if (event.type === 'WeightTraining') return true;
-  if (event.category !== 'WORKOUT') return false;
-  const hay = `${event.name} ${event.description ?? ''}`.toLowerCase();
-  return hay.includes('renfo') || hay.includes('ppg') || hay.includes('hsr');
-}
-
 function formatTimePart(dateStr: string): string {
   if (dateStr.length < 16) return '';
   const hhmm = dateStr.slice(11, 16);
   return hhmm === '00:00' ? '' : hhmm;
+}
+
+function formatUpcomingDateLabel(dateStr: string, todayIso: string): string {
+  const diff = daysBetween(todayIso, dateStr.slice(0, 10));
+  const time = formatTimePart(dateStr);
+  const timeSuffix = time ? ` · ${time}` : '';
+  if (diff === 0) return `Aujourd'hui${timeSuffix}`;
+  if (diff === 1) return `Demain · ${formatDateFr(dateStr, 'short')}${timeSuffix}`;
+  return `${formatDateFr(dateStr, 'medium')}${timeSuffix}`;
+}
+
+function formatRelativeGapLabel(dateStr: string, todayIso: string): string {
+  const diff = daysBetween(todayIso, dateStr.slice(0, 10));
+  if (diff === 0) return "Aujourd'hui";
+  if (diff === 1) return 'Demain';
+  if (diff > 1) return `Dans ${diff} j`;
+  return '';
 }
 
 function activityToSyntheticEvent(act: Activity): CalendarEvent {
@@ -95,7 +106,8 @@ function activityToSyntheticEvent(act: Activity): CalendarEvent {
 }
 
 export function OverviewView({ onNavigateTab, onOpenStrengthEvent }: OverviewViewProps) {
-  const { athlete, runSettings, events, activities, wellness } = useTraining();
+  const { athlete, runSettings, events, activities, wellness, completedStrengthLogs } =
+    useTraining();
   const [modalTarget, setModalTarget] = useState<ModalTarget | null>(null);
 
   const todayIso = toLocalDateIso();
@@ -147,20 +159,35 @@ export function OverviewView({ onNavigateTab, onOpenStrengthEvent }: OverviewVie
     return { pct, totalWeeks, currentWeekNum };
   }, [events, mainRace, todayIso]);
 
-  // Next Run & Next Strength from today
-  const nextRun = useMemo(() => {
+  const hasTodayCheckin = useMemo(() => {
+    const todayEntry = wellness.find((w) => w.id === todayIso);
+    if (!todayEntry) return false;
+    const parsed = parseCoachComments(todayEntry.comments);
     return (
-      events.find((e) => {
-        const dateIso = e.start_date_local.slice(0, 10);
-        if (dateIso < todayIso) return false;
-        return (
-          (e.category === 'WORKOUT' || e.category === 'RACE_A') &&
-          isRunType(e.type) &&
-          !isStrengthEvent(e)
-        );
-      }) ?? null
+      parsed.achillesPain !== null ||
+      parsed.itbPain !== null ||
+      parsed.morningStiffness !== null ||
+      parsed.freeNotes.length > 0
     );
-  }, [events, todayIso]);
+  }, [todayIso, wellness]);
+
+  // Unified Today & Upcoming summary (completion-aware, zero duplication)
+  const daySummary = useMemo(
+    () => buildTodayAndUpcomingSummary(events, activities, completedStrengthLogs, todayIso),
+    [activities, completedStrengthLogs, events, todayIso]
+  );
+
+  const {
+    completionIndex,
+    activeHolidayToday,
+    todayPlanned,
+    todayBonusActivities,
+    todayBonusStrength,
+    todayCounts,
+    nextRun,
+    nextStrength,
+    nextUpcomingOverall,
+  } = daySummary;
 
   const nextRunSegments = useMemo(
     () => (nextRun ? parseWorkoutSegments(nextRun, runSettings) : []),
@@ -171,15 +198,6 @@ export function OverviewView({ onNavigateTab, onOpenStrengthEvent }: OverviewVie
     () => (nextRun ? extractObjectiveLine(nextRun.description) : ''),
     [nextRun]
   );
-
-  const nextStrength = useMemo(() => {
-    return (
-      events.find((e) => {
-        const dateIso = e.start_date_local.slice(0, 10);
-        return dateIso >= todayIso && isStrengthEvent(e);
-      }) ?? null
-    );
-  }, [events, todayIso]);
 
   const nextStrengthExercises = useMemo(() => {
     if (!nextStrength) return [];
@@ -345,22 +363,11 @@ export function OverviewView({ onNavigateTab, onOpenStrengthEvent }: OverviewVie
   }, [events, healthSnapshot.latestCheckin]);
 
   // Helper to match an event with a realized activity
-  const findMatchingActivity = (event: CalendarEvent): Activity | null => {
-    const byPair = activities.find(
-      (a) => a.paired_event_id != null && String(a.paired_event_id) === String(event.id)
-    );
-    if (byPair) return byPair;
+  const findMatchingActivity = (event: CalendarEvent): Activity | null =>
+    completionIndex.completionByEventId.get(String(event.id))?.activity ?? null;
 
-    if (isRunType(event.type)) {
-      const evDate = event.start_date_local.slice(0, 10);
-      return (
-        activities.find(
-          (a) => a.start_date_local.slice(0, 10) === evDate && isRunType(a.type)
-        ) ?? null
-      );
-    }
-    return null;
-  };
+  const totalTodayCards =
+    todayPlanned.length + todayBonusActivities.length + todayBonusStrength.length;
 
   return (
     <div className="view-stack">
@@ -463,7 +470,536 @@ export function OverviewView({ onNavigateTab, onOpenStrengthEvent }: OverviewVie
         )}
       </section>
 
-      {/* 2. Featured Upcoming Sessions (Run + Strength) */}
+      {/* 2A. Today's Agenda (Planned Remaining + Completed Today + Rest Day) */}
+      <section aria-label="Programme du jour">
+        <div className="planning-section-header" style={{ marginBottom: 12 }}>
+          <div>
+            <div className="card-kicker">Aujourd&apos;hui</div>
+            <h2>Programme du jour</h2>
+          </div>
+          {todayCounts.plannedTotal > 0 && todayCounts.plannedRemaining === 0 ? (
+            <span className="badge badge-ok">
+              <CheckCircle2 size={13} aria-hidden="true" />
+              Journée terminée ({todayCounts.plannedCompleted}/{todayCounts.plannedTotal})
+            </span>
+          ) : todayCounts.plannedTotal > 0 && todayCounts.plannedCompleted > 0 ? (
+            <span className="badge badge-accent">
+              {todayCounts.plannedCompleted}/{todayCounts.plannedTotal} réalisée
+              {todayCounts.plannedCompleted > 1 ? 's' : ''}
+            </span>
+          ) : todayCounts.plannedTotal > 0 ? (
+            <span className="badge badge-accent">
+              {todayCounts.plannedRemaining} séance{todayCounts.plannedRemaining > 1 ? 's' : ''} à
+              faire
+            </span>
+          ) : activeHolidayToday ? (
+            <span className="badge badge-holiday">
+              <Mountain size={13} aria-hidden="true" />
+              Période repère
+            </span>
+          ) : todayCounts.bonusCount > 0 ? (
+            <span className="badge badge-ok">
+              <CheckCircle2 size={13} aria-hidden="true" />
+              Sortie libre réalisée
+            </span>
+          ) : (
+            <span className="badge badge-ok">Jour de repos</span>
+          )}
+        </div>
+
+        {todayCounts.plannedTotal > 0 || todayCounts.bonusCount > 0 ? (
+          <>
+            <div className={`overview-today-grid ${totalTodayCards === 1 ? 'is-single' : ''}`}>
+              {todayPlanned.map(({ event, kind, completion }) => {
+                const plannedTime = formatTimePart(event.start_date_local);
+
+                if (completion.isCompleted) {
+                  if (kind === 'run') {
+                    const act = completion.activity;
+                    const actTime = act ? formatTimePart(act.start_date_local) : '';
+                    return (
+                      <article key={String(event.id)} className="card overview-today-card is-done">
+                        <div className="overview-session-head">
+                          <div className="planning-pill-row">
+                            <span className="badge badge-ok">
+                              <CheckCircle2 size={13} aria-hidden="true" />
+                              Course réalisée
+                            </span>
+                            <span className="badge mono">
+                              Aujourd&apos;hui{actTime ? ` · ${actTime}` : ''}
+                            </span>
+                          </div>
+
+                          <h3 className="overview-session-title">{event.name}</h3>
+
+                          <div className="overview-session-metrics mono">
+                            <span className="overview-session-metric">
+                              <Route size={14} aria-hidden="true" />
+                              {act?.distance != null
+                                ? formatDistanceKm(act.distance, 2)
+                                : formatDistanceKm(estimateEventDistanceMeters(event), 1)}
+                            </span>
+                            <span className="overview-session-metric">
+                              <Clock size={14} aria-hidden="true" />
+                              {formatDuration(act?.moving_time ?? event.moving_time)}
+                            </span>
+                            {act?.average_speed != null && act.average_speed > 0 && (
+                              <span className="overview-session-metric">
+                                {formatPaceFromSpeed(act.average_speed)}
+                              </span>
+                            )}
+                            {act?.average_heartrate != null && (
+                              <span className="overview-session-metric">
+                                {Math.round(act.average_heartrate)} bpm
+                              </span>
+                            )}
+                            {act?.icu_training_load != null && (
+                              <span className="overview-session-metric">
+                                {Math.round(act.icu_training_load)} TSS
+                              </span>
+                            )}
+                            {act?.icu_rpe != null && (
+                              <span className="overview-session-metric">
+                                RPE {act.icu_rpe}
+                              </span>
+                            )}
+                          </div>
+                        </div>
+
+                        <div className="overview-card-actions">
+                          <button
+                            type="button"
+                            className="btn btn-secondary"
+                            onClick={() =>
+                              setModalTarget({
+                                event,
+                                matchingActivity: act,
+                              })
+                            }
+                          >
+                            Voir le bilan
+                          </button>
+                        </div>
+                      </article>
+                    );
+                  }
+
+                  const strengthExercises = matchStrengthExercises(event)
+                    .map((id) => STRENGTH_EXERCISE_MAP[id])
+                    .filter((ex) => Boolean(ex));
+                  const durationLabel = completion.strengthLog
+                    ? `${completion.strengthLog.durationMin} min`
+                    : formatDuration(completion.activity?.moving_time ?? event.moving_time);
+
+                  return (
+                    <article key={String(event.id)} className="card overview-today-card is-done">
+                      <div className="overview-session-head">
+                        <div className="planning-pill-row">
+                          <span className="badge badge-ok">
+                            <CheckCircle2 size={13} aria-hidden="true" />
+                            Renfo réalisé
+                          </span>
+                          <span className="badge">Aujourd&apos;hui</span>
+                        </div>
+
+                        <h3 className="overview-session-title">{event.name}</h3>
+
+                        <div className="overview-session-metrics mono">
+                          <span className="overview-session-metric">
+                            <Clock size={14} aria-hidden="true" />
+                            {durationLabel}
+                          </span>
+                          {strengthExercises.length > 0 && (
+                            <span>{strengthExercises.length} exercices</span>
+                          )}
+                          {completion.strengthLog?.painScore != null && (
+                            <span>Douleur {completion.strengthLog.painScore}/10</span>
+                          )}
+                        </div>
+                      </div>
+
+                      <div className="overview-card-actions">
+                        <button
+                          type="button"
+                          className="btn btn-secondary"
+                          onClick={() =>
+                            setModalTarget({
+                              event,
+                              matchingActivity: completion.activity,
+                            })
+                          }
+                        >
+                          Détails
+                        </button>
+                      </div>
+                    </article>
+                  );
+                }
+
+                // Planned & still TODO today
+                if (kind === 'run') {
+                  const segments = parseWorkoutSegments(event, runSettings);
+                  const objective = extractObjectiveLine(event.description);
+                  return (
+                    <article
+                      key={String(event.id)}
+                      className="card overview-today-card overview-run-card"
+                    >
+                      <div className="overview-session-head">
+                        <div className="planning-pill-row">
+                          <span className="badge badge-accent">
+                            <span className="type-dot is-run" aria-hidden="true" />
+                            <Route size={13} aria-hidden="true" />
+                            Course · À faire
+                          </span>
+                          <span className="badge">
+                            <Calendar size={12} aria-hidden="true" />
+                            Aujourd&apos;hui{plannedTime ? ` · ${plannedTime}` : ''}
+                          </span>
+                        </div>
+
+                        <h3 className="overview-session-title">{event.name}</h3>
+
+                        <div className="overview-session-metrics mono">
+                          <span className="overview-session-metric">
+                            <Clock size={14} aria-hidden="true" />
+                            {formatDuration(event.moving_time)}
+                          </span>
+                          <span className="overview-session-metric">
+                            <Route size={14} aria-hidden="true" />
+                            {formatDistanceKm(estimateEventDistanceMeters(event))}
+                          </span>
+                          {event.icu_training_load != null && (
+                            <span className="overview-session-metric">
+                              {Math.round(event.icu_training_load)} TSS
+                            </span>
+                          )}
+                        </div>
+                      </div>
+
+                      {segments.length > 0 && (
+                        <div>
+                          <WorkoutProfileChart segments={segments} compact />
+                        </div>
+                      )}
+
+                      {objective && (
+                        <div className="overview-objective-box">
+                          <strong>Objectif : </strong>
+                          {objective}
+                        </div>
+                      )}
+
+                      <div className="overview-card-actions">
+                        <button
+                          type="button"
+                          className="btn btn-primary"
+                          onClick={() =>
+                            setModalTarget({
+                              event,
+                              matchingActivity: null,
+                            })
+                          }
+                        >
+                          Voir les blocs
+                        </button>
+                      </div>
+                    </article>
+                  );
+                }
+
+                const exercises = matchStrengthExercises(event)
+                  .map((id) => STRENGTH_EXERCISE_MAP[id])
+                  .filter((ex) => Boolean(ex));
+
+                return (
+                  <article
+                    key={String(event.id)}
+                    className="card overview-today-card overview-strength-card"
+                  >
+                    <div className="overview-session-head">
+                      <div className="planning-pill-row">
+                        <span className="badge badge-strength">
+                          <span className="type-dot is-strength" aria-hidden="true" />
+                          <Dumbbell size={13} aria-hidden="true" />
+                          Renfo · À faire
+                        </span>
+                        <span className="badge">
+                          Aujourd&apos;hui{plannedTime ? ` · ${plannedTime}` : ''}
+                        </span>
+                      </div>
+
+                      <h3 className="overview-session-title">{event.name}</h3>
+
+                      <div className="overview-session-metrics mono">
+                        <span className="overview-session-metric">
+                          <Clock size={14} aria-hidden="true" />
+                          {formatDuration(event.moving_time)}
+                        </span>
+                        <span>
+                          {exercises.length > 0
+                            ? `${exercises.length} exercices ciblés`
+                            : 'Protocole HSR & hanche'}
+                        </span>
+                      </div>
+
+                      {exercises.length > 0 && (
+                        <div className="overview-ex-badges">
+                          {exercises.map((ex) => (
+                            <span key={ex.id} className="overview-ex-chip">
+                              {ex.shortName}
+                            </span>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+
+                    <div className="overview-card-actions">
+                      <button
+                        type="button"
+                        className="btn btn-primary"
+                        style={{ background: 'var(--zone-strength)' }}
+                        onClick={() => onOpenStrengthEvent(event)}
+                      >
+                        <Play size={15} aria-hidden="true" />
+                        Lancer le renfo guidé
+                      </button>
+                      <button
+                        type="button"
+                        className="btn btn-secondary"
+                        onClick={() => setModalTarget({ event })}
+                      >
+                        Détails
+                      </button>
+                    </div>
+                  </article>
+                );
+              })}
+
+              {todayBonusActivities.map((act) => {
+                const actTime = formatTimePart(act.start_date_local);
+                return (
+                  <article key={`bonus-${act.id}`} className="card overview-today-card is-done">
+                    <div className="overview-session-head">
+                      <div className="planning-pill-row">
+                        <span className="badge badge-ok">
+                          <CheckCircle2 size={13} aria-hidden="true" />
+                          Activité réalisée
+                        </span>
+                        <span className="badge">Hors plan</span>
+                        {actTime && <span className="badge mono">{actTime}</span>}
+                      </div>
+
+                      <h3 className="overview-session-title">{act.name}</h3>
+
+                      <div className="overview-session-metrics mono">
+                        {act.distance != null && act.distance > 0 && (
+                          <span className="overview-session-metric">
+                            <Route size={14} aria-hidden="true" />
+                            {formatDistanceKm(act.distance, 2)}
+                          </span>
+                        )}
+                        <span className="overview-session-metric">
+                          <Clock size={14} aria-hidden="true" />
+                          {formatDuration(act.moving_time)}
+                        </span>
+                        {act.average_speed != null &&
+                          act.average_speed > 0 &&
+                          isRunType(act.type) && (
+                            <span className="overview-session-metric">
+                              {formatPaceFromSpeed(act.average_speed)}
+                            </span>
+                          )}
+                        {act.average_heartrate != null && (
+                          <span className="overview-session-metric">
+                            {Math.round(act.average_heartrate)} bpm
+                          </span>
+                        )}
+                      </div>
+                    </div>
+
+                    <div className="overview-card-actions">
+                      <button
+                        type="button"
+                        className="btn btn-secondary"
+                        onClick={() =>
+                          setModalTarget({
+                            event: activityToSyntheticEvent(act),
+                            matchingActivity: act,
+                          })
+                        }
+                      >
+                        Voir le bilan
+                      </button>
+                    </div>
+                  </article>
+                );
+              })}
+
+              {todayBonusStrength.map((item) => (
+                <article key={`bonus-str-${item.id}`} className="card overview-today-card is-done">
+                  <div className="overview-session-head">
+                    <div className="planning-pill-row">
+                      <span className="badge badge-ok">
+                        <CheckCircle2 size={13} aria-hidden="true" />
+                        Renfo réalisé
+                      </span>
+                      <span className="badge">Hors plan</span>
+                    </div>
+
+                    <h3 className="overview-session-title">{item.title}</h3>
+
+                    {(item.durationMin != null || item.painScore != null) && (
+                      <div className="overview-session-metrics mono">
+                        {item.durationMin != null && (
+                          <span className="overview-session-metric">
+                            <Clock size={14} aria-hidden="true" />
+                            {item.durationMin} min
+                          </span>
+                        )}
+                        {item.painScore != null && <span>Douleur {item.painScore}/10</span>}
+                      </div>
+                    )}
+                  </div>
+
+                  {item.noteEvent && (
+                    <div className="overview-card-actions">
+                      <button
+                        type="button"
+                        className="btn btn-secondary"
+                        onClick={() => setModalTarget({ event: item.noteEvent! })}
+                      >
+                        Détails
+                      </button>
+                    </div>
+                  )}
+                </article>
+              ))}
+            </div>
+
+            {todayCounts.plannedTotal > 0 && todayCounts.plannedRemaining === 0 && (
+              <div className="overview-today-summary-bar">
+                <span className="overview-today-summary-text">
+                  Tout est bouclé pour aujourd&apos;hui — place à la récupération.
+                  {nextUpcomingOverall
+                    ? ` Prochaine séance : ${formatUpcomingDateLabel(nextUpcomingOverall.start_date_local, todayIso)}.`
+                    : ''}
+                </span>
+                {hasTodayCheckin ? (
+                  <span className="badge badge-ok">
+                    <CheckCircle2 size={12} aria-hidden="true" />
+                    Check-in santé OK
+                  </span>
+                ) : (
+                  <button
+                    type="button"
+                    className="btn btn-ghost btn-sm"
+                    style={{ minHeight: 44 }}
+                    onClick={() => onNavigateTab('health')}
+                  >
+                    <HeartPulse size={14} aria-hidden="true" />
+                    Check-in Santé
+                  </button>
+                )}
+              </div>
+            )}
+          </>
+        ) : (
+          <article className="card overview-today-rest">
+            <div className="overview-today-rest-top">
+              <div className="overview-today-rest-lead">
+                <div
+                  className={`icon-tile ${
+                    activeHolidayToday ? 'icon-tile-holiday' : 'icon-tile-done'
+                  }`}
+                >
+                  {activeHolidayToday ? (
+                    <Mountain size={18} aria-hidden="true" />
+                  ) : (
+                    <Moon size={18} aria-hidden="true" />
+                  )}
+                </div>
+                <div>
+                  <h3 className="overview-session-title">
+                    {activeHolidayToday
+                      ? `Aucune séance planifiée · ${activeHolidayToday.name}`
+                      : "Aucune séance prévue aujourd'hui"}
+                  </h3>
+                  <p className="view-subtitle" style={{ marginTop: 4 }}>
+                    {activeHolidayToday
+                      ? "Journée libre en période de vacances : priorité au plaisir, à la mobilité et à l'écoute du tendon d'Achille."
+                      : 'Profite de cette journée de repos pour la récupération musculaire et tendineuse.'}
+                  </p>
+                </div>
+              </div>
+
+              {hasTodayCheckin ? (
+                <span className="badge badge-ok" style={{ flexShrink: 0 }}>
+                  <CheckCircle2 size={12} aria-hidden="true" />
+                  Check-in santé du jour enregistré
+                </span>
+              ) : (
+                <button
+                  type="button"
+                  className="btn btn-secondary btn-sm"
+                  style={{ minHeight: 44, flexShrink: 0 }}
+                  onClick={() => onNavigateTab('health')}
+                >
+                  <HeartPulse size={15} aria-hidden="true" />
+                  Check-in Santé
+                </button>
+              )}
+            </div>
+
+            {nextUpcomingOverall && (
+              <div className="overview-rest-next">
+                <div className="overview-rest-next-info">
+                  <div className="planning-pill-row">
+                    <span className="card-kicker">Prochaine séance à venir</span>
+                    <span className="badge badge-accent">
+                      <Calendar size={12} aria-hidden="true" />
+                      {formatUpcomingDateLabel(nextUpcomingOverall.start_date_local, todayIso)}
+                    </span>
+                    {daysBetween(todayIso, nextUpcomingOverall.start_date_local.slice(0, 10)) >
+                      1 && (
+                      <span className="badge mono">
+                        {formatRelativeGapLabel(nextUpcomingOverall.start_date_local, todayIso)}
+                      </span>
+                    )}
+                  </div>
+                  <div className="overview-rest-next-title">
+                    <span
+                      className={`type-dot ${
+                        isStrengthEvent(nextUpcomingOverall)
+                          ? 'type-dot-strength'
+                          : 'type-dot-run'
+                      }`}
+                      aria-hidden="true"
+                    />
+                    <span>{nextUpcomingOverall.name}</span>
+                  </div>
+                </div>
+
+                <button
+                  type="button"
+                  className="btn btn-secondary"
+                  style={{ minHeight: 44, flexShrink: 0 }}
+                  onClick={() =>
+                    setModalTarget({
+                      event: nextUpcomingOverall,
+                      matchingActivity: findMatchingActivity(nextUpcomingOverall),
+                    })
+                  }
+                >
+                  Voir la séance
+                </button>
+              </div>
+            )}
+          </article>
+        )}
+      </section>
+
+      {/* 2B. Featured Upcoming Sessions (Run + Strength, strictly future & uncompleted) */}
       <section aria-label="Prochaines séances">
         <div className="planning-section-header" style={{ marginBottom: 12 }}>
           <div>
@@ -494,13 +1030,13 @@ export function OverviewView({ onNavigateTab, onOpenStrengthEvent }: OverviewVie
                   </span>
                   <span className="badge">
                     <Calendar size={12} aria-hidden="true" />
-                    {nextRun.start_date_local.slice(0, 10) === todayIso
-                      ? "Aujourd'hui"
-                      : formatDateFr(nextRun.start_date_local, 'medium')}
-                    {formatTimePart(nextRun.start_date_local)
-                      ? ` · ${formatTimePart(nextRun.start_date_local)}`
-                      : ''}
+                    {formatUpcomingDateLabel(nextRun.start_date_local, todayIso)}
                   </span>
+                  {daysBetween(todayIso, nextRun.start_date_local.slice(0, 10)) > 1 && (
+                    <span className="badge mono">
+                      {formatRelativeGapLabel(nextRun.start_date_local, todayIso)}
+                    </span>
+                  )}
                 </div>
 
                 <h3 className="overview-session-title">{nextRun.name}</h3>
@@ -573,13 +1109,14 @@ export function OverviewView({ onNavigateTab, onOpenStrengthEvent }: OverviewVie
                     Renfo compagnon
                   </span>
                   <span className="badge">
-                    {nextStrength.start_date_local.slice(0, 10) === todayIso
-                      ? "Aujourd'hui"
-                      : formatDateFr(nextStrength.start_date_local, 'medium')}
-                    {formatTimePart(nextStrength.start_date_local)
-                      ? ` · ${formatTimePart(nextStrength.start_date_local)}`
-                      : ''}
+                    <Calendar size={12} aria-hidden="true" />
+                    {formatUpcomingDateLabel(nextStrength.start_date_local, todayIso)}
                   </span>
+                  {daysBetween(todayIso, nextStrength.start_date_local.slice(0, 10)) > 1 && (
+                    <span className="badge mono">
+                      {formatRelativeGapLabel(nextStrength.start_date_local, todayIso)}
+                    </span>
+                  )}
                 </div>
 
                 <h3 className="overview-session-title">{nextStrength.name}</h3>
@@ -829,6 +1366,9 @@ export function OverviewView({ onNavigateTab, onOpenStrengthEvent }: OverviewVie
           {weekDays.map((dayIso) => {
             const isToday = dayIso === todayIso;
             const dayEvents = events.filter((e) => {
+              if (completionIndex.usedStrengthNoteIds.has(String(e.id))) {
+                return false;
+              }
               const start = e.start_date_local.slice(0, 10);
               if (e.category === 'HOLIDAY') {
                 const end = (e.end_date_local ?? e.start_date_local).slice(0, 10);
@@ -837,14 +1377,10 @@ export function OverviewView({ onNavigateTab, onOpenStrengthEvent }: OverviewVie
               return start === dayIso;
             });
 
-            const pairedIds = new Set<string>();
-            for (const ev of dayEvents) {
-              const match = findMatchingActivity(ev);
-              if (match) pairedIds.add(match.id);
-            }
-
             const extraActivities = activities.filter(
-              (a) => a.start_date_local.slice(0, 10) === dayIso && !pairedIds.has(a.id)
+              (a) =>
+                a.start_date_local.slice(0, 10) === dayIso &&
+                !completionIndex.pairedActivityIds.has(a.id)
             );
 
             return (
@@ -859,7 +1395,9 @@ export function OverviewView({ onNavigateTab, onOpenStrengthEvent }: OverviewVie
 
                 <div className="week-strip-items">
                   {dayEvents.map((ev) => {
-                    const match = findMatchingActivity(ev);
+                    const completion = completionIndex.completionByEventId.get(String(ev.id));
+                    const match = completion?.activity ?? null;
+                    const isDone = Boolean(completion?.isCompleted);
                     const strength = isStrengthEvent(ev);
                     const holiday = ev.category === 'HOLIDAY';
                     const itemClass = holiday
@@ -894,7 +1432,13 @@ export function OverviewView({ onNavigateTab, onOpenStrengthEvent }: OverviewVie
                                   ? 'Renfo'
                                   : 'Course'}
                           </span>
-                          {match && <CheckCircle2 size={12} color="var(--status-ok)" />}
+                          {isDone && (
+                            <CheckCircle2
+                              size={12}
+                              color="var(--status-ok)"
+                              aria-label="Séance réalisée"
+                            />
+                          )}
                         </span>
                         <span className="week-strip-item-title">{ev.name}</span>
                         {!holiday && (estimateEventDistanceMeters(ev) > 0 || ev.moving_time) ? (

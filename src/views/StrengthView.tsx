@@ -21,6 +21,7 @@ import type {
   StrengthRoutineItem,
 } from '../types/training';
 import { useTraining } from '../context/TrainingContext';
+import { buildEventCompletionMap, isStrengthEvent } from '../utils/sessionMatching';
 import { matchStrengthExercises } from '../utils/workoutParser';
 import { formatDateFr, toLocalDateIso } from '../utils/formatters';
 import {
@@ -49,19 +50,6 @@ interface ActiveGuidedSession {
   title: string;
   subtitle?: string;
   items: StrengthRoutineItem[];
-}
-
-function isStrengthCalendarEvent(ev: CalendarEvent): boolean {
-  if (ev.type === 'WeightTraining') return true;
-  const hay = `${ev.name} ${ev.description ?? ''}`.toLowerCase();
-  return (
-    hay.includes('renfo') ||
-    hay.includes('ppg') ||
-    hay.includes('hsr') ||
-    hay.includes('muscu') ||
-    hay.includes('achille') ||
-    hay.includes('gainage')
-  );
 }
 
 function buildItemsFromEvent(
@@ -106,7 +94,7 @@ export function StrengthView({
   initialRoutineEvent,
   onClearInitial,
 }: StrengthViewProps) {
-  const { events, completedStrengthLogs } = useTraining();
+  const { events, activities, completedStrengthLogs } = useTraining();
 
   const [activeTab, setActiveTab] = useState<StrengthSubTab>('programs');
   const [searchQuery, setSearchQuery] = useState('');
@@ -150,10 +138,19 @@ export function StrengthView({
 
   const upcomingStrengthEvents = useMemo(() => {
     const todayIso = toLocalDateIso(referenceNow);
+    const completionIndex = buildEventCompletionMap(
+      events,
+      activities,
+      completedStrengthLogs
+    );
     return [...events]
-      .filter((ev) => ev.start_date_local.slice(0, 10) >= todayIso && isStrengthCalendarEvent(ev))
+      .filter((ev) => {
+        if (ev.start_date_local.slice(0, 10) < todayIso) return false;
+        if (!isStrengthEvent(ev)) return false;
+        return !completionIndex.completionByEventId.get(String(ev.id))?.isCompleted;
+      })
       .sort((a, b) => a.start_date_local.localeCompare(b.start_date_local));
-  }, [events, referenceNow]);
+  }, [activities, completedStrengthLogs, events, referenceNow]);
 
   const nextStrengthEvent = upcomingStrengthEvents[0] ?? null;
 
