@@ -72,15 +72,15 @@ export const STRENGTH_EXERCISES: StrengthExercise[] = [
     restSec: 60,
     keyCues: [
       'Garde le genou fléchi de façon constante à 20–25° tout au long de la montée et de la descente.',
-      'Pousse verticalement sur la base du gros orteil et des métatarses en gardant l’appui du bout des doigts sur le mur pour l’équilibre.',
-      'Compte 3 secondes complètes à la montée puis 3 secondes à la descente jusqu’au contact doux du talon au sol.',
+      'Ancrage pied creux / anti-FHL : garde le gros orteil long et détendu sans jamais griffer le sol, en poussant sous la base du 1er–2e métatarsien pour empêcher la cheville de rouler vers l’extérieur (anti-varus).',
+      'Appui du bout des doigts sur le mur pour l’équilibre, 3 secondes complètes à la montée puis 3 secondes à la descente jusqu’au contact doux du talon au sol.',
     ],
     avoidMistakes: [
-      'Tendre le genou en haut du mouvement (ce qui transfère la charge sur le gastrocnémien).',
-      'Rebondir au sol ou laisser la cheville rouler vers l’extérieur (supination).',
+      'Griffer les orteils dans la chaussure (sur-sollicite le long fléchisseur du gros orteil — FHL) ou laisser la cheville basculer en varus sur le bord externe.',
+      'Tendre le genou en haut du mouvement (ce qui transfère la charge sur le gastrocnémien) ou rebondir au sol.',
     ],
     safetyNote:
-      'Règle HSR : gêne tolérable <= 3/10 pendant l’effort, sans aggravation de la raideur le lendemain matin.',
+      'Règle HSR : gêne tolérable <= 3/10 pendant l’effort, sans aggravation de la raideur le lendemain matin et zéro douleur derrière la malléole interne ou sous le gros orteil.',
     phase1Label: 'Talon posé, genou à 20–25°',
     phase2Label: 'Extension cheville haute (genou fixe)',
     illustrationId: 'soleus-floor-hsr',
@@ -99,16 +99,16 @@ export const STRENGTH_EXERCISES: StrengthExercise[] = [
     tempo: { up: 3, hold: 0, down: 3, label: 'Tempo 3-0-3' },
     restSec: 60,
     keyCues: [
-      'Genou tendu sans hyperextension, avant-pied stable sur le bord du step de 10 cm.',
-      'Monte lentement en 3 secondes en alignant la cheville dans l’axe du 2e orteil.',
+      'Genou tendu sans hyperextension, avant-pied stable sur le bord du step de 10 cm et orteils longs et détendus sans griffer.',
+      'Monte lentement en 3 secondes en ancrant l’appui sous la base du gros orteil (1er–2e métatarsien) pour contrer le roulement externe (anti-varus).',
       'Redescends en 3 secondes avec ARRÊT STRICT du talon à l’horizontale du step (0°), jamais en dessous.',
     ],
     avoidMistakes: [
-      'Laisser le talon descendre dans le vide sous le niveau du step (compression excessive de l’insertion achilléenne).',
-      'Fléchir le genou ou compenser par un à-coup du bassin.',
+      'Laisser le talon descendre dans le vide sous le niveau du step (compression excessive de l’insertion achilléenne et tension sur tendon court).',
+      'Griffer les orteils pour compenser (sur-sollicite le FHL) ou laisser le pied rouler vers l’extérieur.',
     ],
     safetyNote:
-      'Sécurité tendon : stoppe impérativement la descente dès que le talon atteint l’horizontale du plateau.',
+      'Sécurité tendon court & FHL : stoppe impérativement la descente dès l’horizontale du plateau et garde le gros orteil parfaitement relâché.',
     phase1Label: "Talon à l'horizontale (0° strict)",
     phase2Label: 'Montée complète jambe tendue',
     illustrationId: 'gastroc-step-horizontal',
@@ -127,16 +127,16 @@ export const STRENGTH_EXERCISES: StrengthExercise[] = [
     tempo: { up: 0, hold: 40, down: 0, label: 'Iso 40s' },
     restSec: 60,
     keyCues: [
-      'Pieds largeur bassin, décolle les deux talons à mi-hauteur (~3 cm) avec les genoux fléchis à 20–25°.',
-      'Répartis la charge 50/50 entre la jambe gauche et la jambe droite, buste droit avec sac à dos lesté.',
+      'Pieds largeur bassin, décolle les deux talons à mi-hauteur (~2 cm) avec les genoux fléchis à 20–25°.',
+      'Répartis la charge 50/50 gauche-droite sous la base du 1er–2e métatarsien (anti-varus), en gardant tous les orteils longs et détendus sans griffer (décharge FHL).',
       'Respire calmement et maintiens la hauteur exacte des talons pendant 40 secondes pour l’effet antalgique.',
     ],
     avoidMistakes: [
-      'Laisser les talons s’affaisser progressivement au fil des secondes.',
-      'Crisper les orteils ou bloquer la respiration.',
+      'Laisser les talons s’affaisser progressivement ou rouler sur le bord externe des pieds.',
+      'Crisper ou griffer les orteils au sol ou bloquer la respiration.',
     ],
     safetyNote:
-      'Idéal en phase sensible ou en échauffement avant une sortie pour réduire la douleur tendineuse.',
+      'Idéal en phase sensible ou en échauffement avant une sortie pour réduire la douleur tendineuse sans surcharger le FHL.',
     phase1Label: 'Mise en place fléchie 20–25°',
     phase2Label: 'Maintien isométrique talons décollés',
     illustrationId: 'soleus-iso-bipodal',
@@ -422,6 +422,62 @@ export const STRENGTH_EXERCISES: StrengthExercise[] = [
     illustrationId: 'dead-bug',
     targetAreaLabel: 'Transverse profond & contrôle lombopelvien',
   },
+  {
+    id: 'short-foot-dome',
+    name: 'Short Foot (dôme plantaire sans griffer)',
+    shortName: 'Short Foot (pied)',
+    muscleGroup: 'achilles_calves',
+    secondaryMuscles: [],
+    priority: 'core_rehab',
+    equipment: 'Pieds nus au sol (assis ou debout)',
+    setsDefault: 2,
+    repsDefault: '8 × 5s / pied',
+    tempo: { up: 1, hold: 5, down: 2, label: 'Tempo 1-5-2' },
+    restSec: 30,
+    keyCues: [
+      'Pied nu bien à plat au sol (commence assis si besoin), talon et base du 1er–5e métatarsien ancrés au sol.',
+      'Rapproche doucement la base du gros orteil vers le talon pour creuser et stabiliser le dôme plantaire sans décoller l’avant-pied.',
+      'Garde tous les orteils longs, étalés et parfaitement détendus au sol pendant les 5 secondes de maintien.',
+    ],
+    avoidMistakes: [
+      'Griffer ou plier les orteils vers le bas (sur-sollicite le long fléchisseur du gros orteil — FHL).',
+      'Laisser le pied rouler vers le bord externe (varus) ou décoller le coussinet du gros orteil.',
+    ],
+    safetyNote:
+      'Exercice clé du pied creux : renforce les muscles intrinsèques du pied et décharge directement le FHL et le tendon d’Achille court.',
+    phase1Label: 'Pied relâché à plat, orteils longs',
+    phase2Label: 'Élévation douce du dôme plantaire (5s)',
+    illustrationId: 'short-foot-dome',
+    targetAreaLabel: 'Muscles intrinsèques du pied creux & décharge FHL',
+  },
+  {
+    id: 'ankle-eversion-band',
+    name: "Éversion de cheville à l'élastique (fibulaires)",
+    shortName: 'Éversion élastique',
+    muscleGroup: 'achilles_calves',
+    secondaryMuscles: ['hip_itb'],
+    priority: 'core_rehab',
+    equipment: 'Élastique mini-band + tapis',
+    setsDefault: 2,
+    repsDefault: '15 reps / côté',
+    tempo: { up: 2, hold: 1, down: 3, label: 'Tempo 2-1-3' },
+    restSec: 45,
+    keyCues: [
+      'Assis jambes tendues au sol, place la mini-band autour des deux avant-pieds en gardant les jambes immobiles.',
+      'Pousse lentement le bord externe du pied vers l’extérieur contre l’élastique en 2s uniquement à partir de la cheville.',
+      'Maintiens 1s en bout de course puis retiens le retour en 3s (focus cheville droite contre le varus d’arrière-pied).',
+    ],
+    avoidMistakes: [
+      'Pivoter toute la jambe ou la hanche vers l’extérieur (genou et rotule doivent rester dirigés vers le plafond).',
+      'Laisser l’élastique ramener le pied d’un coup sec.',
+    ],
+    safetyNote:
+      'Zéro stress sur le tendon d’Achille : renforce les fibulaires pour contrer le varus (3,2° D) et stabiliser la chaîne latérale.',
+    phase1Label: 'Pieds neutres et parallèles',
+    phase2Label: 'Éversion contrôlée bord externe (genou fixe)',
+    illustrationId: 'ankle-eversion-band',
+    targetAreaLabel: "Fibulaires & contrôle du varus d'arrière-pied",
+  },
 ];
 
 export const STRENGTH_EXERCISE_MAP: Record<string, StrengthExercise> = Object.fromEntries(
@@ -478,11 +534,11 @@ export const STRENGTH_ROUTINES: StrengthRoutine[] = [
   {
     id: 'hsr-rehab-focus',
     title: 'Protocole HSR Achille & Essuie-glace',
-    subtitle: 'Charge tendineuse lourde et lente + contrôle latéral de hanche',
-    durationMin: 20,
+    subtitle: 'Charge tendineuse lourde et lente + contrôle hanche, pied creux & varus',
+    durationMin: 24,
     focusTag: 'Priorité Réhab',
     description:
-      'Le cœur thérapeutique : soléaire fléchi, gastrocnémien sur step strict à l’horizontale, glissement au mur, clamshell et gainage latéral.',
+      'Le cœur thérapeutique : soléaire fléchi, gastrocnémien sur step strict à l’horizontale, glissement au mur, clamshell, gainage latéral, Short Foot et éversion fibulaire.',
     exercises: [
       {
         exerciseId: 'soleus-floor-hsr',
@@ -518,6 +574,20 @@ export const STRENGTH_ROUTINES: StrengthRoutine[] = [
         reps: '35s / côté',
         load: 'Poids de corps',
         tempoLabel: 'Iso 35s',
+      },
+      {
+        exerciseId: 'short-foot-dome',
+        sets: 2,
+        reps: '8 × 5s / pied',
+        load: 'Pieds nus au sol',
+        tempoLabel: '1-5-2',
+      },
+      {
+        exerciseId: 'ankle-eversion-band',
+        sets: 2,
+        reps: '15 / côté',
+        load: 'Mini-band',
+        tempoLabel: '2-1-3',
       },
     ],
   },

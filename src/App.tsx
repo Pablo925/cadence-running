@@ -75,7 +75,7 @@ function WelcomeConnectScreen() {
           Connecte ton compte Intervals.icu
         </h1>
         <p className="view-subtitle" style={{ marginBottom: 18 }}>
-          Accède à tes séances planifiées, tes courbes de charge/récupération, tes 13 guides
+          Accède à tes séances planifiées, tes courbes de charge/récupération, tes 15 guides
           visuels de renforcement et ton suivi santé en temps réel.
         </p>
 

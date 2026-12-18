@@ -301,13 +301,27 @@ const EXERCISE_MATCHERS: ExerciseMatcher[] = [
   },
   {
     id: 'gastroc-step-horizontal',
-    match: (text) =>
-      findFirstMatchIndex(text, [
+    match: (text) => {
+      const cleaned = text.replace(
+        /(?:sans\s+[a-z]+\s+(?:le\s+)?|zero\s+(?:stress|charge)\s+(?:achille\/)?)\bmollet\b/g,
+        (m) => ' '.repeat(m.length)
+      );
+      return findFirstMatchIndex(cleaned, [
         /mollet\s+unilateral/,
         /jambe\s+tendue\s+sur\s+step/,
         /gastroc/,
         /\bmollet\b/,
-      ]),
+      ]);
+    },
+  },
+  {
+    id: 'short-foot-dome',
+    match: (text) => findFirstMatchIndex(text, [/short\s*foot/, /dome\s+plantaire/]),
+  },
+  {
+    id: 'ankle-eversion-band',
+    match: (text) =>
+      findFirstMatchIndex(text, [/eversion\s+(?:de\s+)?cheville/, /\bfibulaires\b/]),
   },
   {
     id: 'wall-hip-abduction',
