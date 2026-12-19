@@ -10,6 +10,7 @@ import {
   Sun,
   TrendingUp,
 } from 'lucide-react';
+import { BrandMark } from './BrandMark';
 import { useTraining } from '../../context/TrainingContext';
 import type { AppTab } from '../../types/training';
 import { daysBetween, toLocalDateIso } from '../../utils/formatters';
@@ -57,7 +58,7 @@ export function AppShell({ activeTab, onSelectTab, onOpenSettings, children }: A
         <div className="sidebar-top">
           <div className="brand-lockup">
             <div className="brand-mark" aria-hidden="true">
-              <TrendingUp size={18} strokeWidth={2.4} />
+              <BrandMark />
             </div>
             <div className="brand-text">
               <span className="brand-title">Cadence</span>
@@ -149,7 +150,7 @@ export function AppShell({ activeTab, onSelectTab, onOpenSettings, children }: A
       <header className="mobile-topbar">
         <div className="brand-lockup">
           <div className="brand-mark" aria-hidden="true">
-            <TrendingUp size={17} strokeWidth={2.4} />
+            <BrandMark />
           </div>
           <div className="brand-text">
             <span className="brand-title">Cadence</span>

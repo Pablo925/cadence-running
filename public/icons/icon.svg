@@ -1,15 +1,36 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
-  <rect width="512" height="512" rx="112" fill="#D9532F" />
-  <rect x="34" y="34" width="444" height="444" rx="84" fill="none" stroke="#FCEEE9" stroke-opacity="0.28" stroke-width="8" />
+  <defs>
+    <linearGradient id="cadence-bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#1E232D" />
+      <stop offset="100%" stop-color="#0F1218" />
+    </linearGradient>
+    <radialGradient id="cadence-glow" cx="50%" cy="50%" r="48%">
+      <stop offset="0%" stop-color="#EA6A47" stop-opacity="0.16" />
+      <stop offset="100%" stop-color="#EA6A47" stop-opacity="0" />
+    </radialGradient>
+    <linearGradient id="cadence-outer" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#FFFFFF" />
+      <stop offset="100%" stop-color="#E4E8EF" />
+    </linearGradient>
+    <linearGradient id="cadence-inner" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#FF784E" />
+      <stop offset="100%" stop-color="#DE4922" />
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="116" fill="url(#cadence-bg)" />
+  <rect width="512" height="512" rx="116" fill="url(#cadence-glow)" />
   <path
-    d="M118 336 C162 336, 178 214, 232 214 C272 214, 280 288, 320 288 C354 288, 372 178, 398 158"
+    d="M 368.05 173.72 A 128 128 0 1 0 362.08 344.92"
     fill="none"
-    stroke="#F7F5F0"
+    stroke="url(#cadence-outer)"
+    stroke-width="38"
+    stroke-linecap="round"
+  />
+  <path
+    d="M 315.50 205.47 A 68 68 0 1 0 326.37 294.03"
+    fill="none"
+    stroke="url(#cadence-inner)"
     stroke-width="34"
     stroke-linecap="round"
-    stroke-linejoin="round"
   />
-  <circle cx="398" cy="158" r="24" fill="#F7F5F0" />
-  <circle cx="118" cy="336" r="18" fill="#FCEEE9" />
-  <rect x="118" y="380" width="276" height="14" rx="7" fill="#FCEEE9" fill-opacity="0.35" />
 </svg>

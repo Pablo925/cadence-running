@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
-import { Eye, EyeOff, KeyRound, Moon, RefreshCw, ShieldCheck, Sun, TrendingUp } from 'lucide-react';
+import { Eye, EyeOff, KeyRound, Moon, RefreshCw, ShieldCheck, Sun } from 'lucide-react';
 import { AppShell } from './components/layout/AppShell';
+import { BrandMark } from './components/layout/BrandMark';
 import { SettingsModal } from './components/settings/SettingsModal';
 import { useTraining } from './context/TrainingContext';
 import type { AppTab, CalendarEvent } from './types/training';
@@ -53,7 +54,7 @@ function WelcomeConnectScreen() {
         >
           <div className="brand-lockup">
             <div className="brand-mark" aria-hidden="true">
-              <TrendingUp size={18} strokeWidth={2.4} />
+              <BrandMark />
             </div>
             <div className="brand-text">
               <span className="brand-title">Cadence</span>
