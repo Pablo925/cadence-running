@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type CSSProperties } from 'react';
 import {
   Activity as ActivityIcon,
   ArrowRight,
@@ -15,6 +15,7 @@ import {
   Play,
   Route,
   StickyNote,
+  X,
 } from 'lucide-react';
 import type { Activity, AppTab, CalendarEvent, WellnessEntry } from '../types/training';
 import { useTraining } from '../context/TrainingContext';
@@ -33,9 +34,19 @@ import { analyzeReadiness, formatSignedTsb } from '../utils/readinessHelper';
 import { parseCoachComments } from '../utils/coachCodec';
 import {
   buildTodayAndUpcomingSummary,
+  isPlannedWorkoutEvent,
   isRunType,
   isStrengthEvent,
+  isStrengthNoteEvent,
+  type EventCompletion,
 } from '../utils/sessionMatching';
+import {
+  classifyActivity,
+  classifyCalendarEvent,
+  cleanEventDisplayName,
+  SESSION_KIND_META,
+  type SessionKind,
+} from '../utils/sessionClassifier';
 import {
   estimateEventDistanceMeters,
   extractObjectiveLine,
@@ -56,6 +67,7 @@ export interface OverviewViewProps {
 interface ModalTarget {
   event: CalendarEvent;
   matchingActivity?: Activity | null;
+  completion?: EventCompletion | null;
 }
 
 function addDaysIso(dateIso: string, days: number): string {
@@ -109,6 +121,7 @@ export function OverviewView({ onNavigateTab, onOpenStrengthEvent }: OverviewVie
   const { athlete, runSettings, events, activities, wellness, completedStrengthLogs } =
     useTraining();
   const [modalTarget, setModalTarget] = useState<ModalTarget | null>(null);
+  const [selectedWeekDayIso, setSelectedWeekDayIso] = useState<string | null>(null);
 
   const todayIso = toLocalDateIso();
   const firstName = athlete?.name?.split(' ')[0] ?? 'Pablo';
@@ -332,10 +345,10 @@ export function OverviewView({ onNavigateTab, onOpenStrengthEvent }: OverviewVie
     };
   }, [athlete?.icu_resting_hr, todayIso, wellness]);
 
-  // Coach note or latest commented wellness
+  // Coach note or latest commented wellness (excluding [RENFO FAIT] sync notes)
   const latestCoachBrief = useMemo(() => {
     const coachNotes = events
-      .filter((e) => e.category === 'NOTE')
+      .filter((e) => e.category === 'NOTE' && !isStrengthNoteEvent(e))
       .sort((a, b) => b.start_date_local.localeCompare(a.start_date_local));
 
     if (coachNotes.length > 0) {
@@ -362,15 +375,344 @@ export function OverviewView({ onNavigateTab, onOpenStrengthEvent }: OverviewVie
     return null;
   }, [events, healthSnapshot.latestCheckin]);
 
+  // Runna-inspired 7-day top week strip data
+  const currentWeekStrip = useMemo(() => {
+    let plannedCount = 0;
+    let completedCount = 0;
+    let hasRaceInWeek = false;
+
+    const days = weekDays.map((dayIso) => {
+      const dayEvents = events
+        .filter((ev) => {
+          if (ev.category === 'HOLIDAY') return false;
+          if (completionIndex.usedStrengthNoteIds.has(String(ev.id))) return false;
+          if (ev.category === 'NOTE' && !isStrengthNoteEvent(ev)) return false;
+          return ev.start_date_local.slice(0, 10) === dayIso;
+        })
+        .sort((a, b) => a.start_date_local.localeCompare(b.start_date_local));
+
+      const extraActivities = activities.filter(
+        (act) =>
+          act.start_date_local.slice(0, 10) === dayIso &&
+          !completionIndex.pairedActivityIds.has(act.id)
+      );
+
+      const holidayEvent =
+        events.find((ev) => {
+          if (ev.category !== 'HOLIDAY') return false;
+          const start = ev.start_date_local.slice(0, 10);
+          const end = (ev.end_date_local ?? ev.start_date_local).slice(0, 10);
+          return dayIso >= start && dayIso <= end;
+        }) ?? null;
+
+      const dots: Array<{ id: string; kind: SessionKind; completed: boolean }> = [];
+
+      for (const ev of dayEvents) {
+        const kind = classifyCalendarEvent(ev);
+        if (kind === 'race') hasRaceInWeek = true;
+        const comp = completionIndex.completionByEventId.get(String(ev.id));
+        const isDone = isStrengthNoteEvent(ev) ? true : Boolean(comp?.isCompleted);
+        if (isPlannedWorkoutEvent(ev)) {
+          plannedCount += 1;
+          if (isDone) completedCount += 1;
+        }
+        dots.push({ id: String(ev.id), kind, completed: isDone });
+      }
+
+      for (const act of extraActivities) {
+        dots.push({
+          id: `act-${act.id}`,
+          kind: classifyActivity(act),
+          completed: true,
+        });
+      }
+
+      return {
+        dateIso: dayIso,
+        isToday: dayIso === todayIso,
+        dayEvents,
+        extraActivities,
+        holidayEvent,
+        dots: dots.slice(0, 3),
+      };
+    });
+
+    const completionPct =
+      plannedCount > 0 ? Math.min(100, Math.round((completedCount / plannedCount) * 100)) : 0;
+
+    return {
+      days,
+      plannedCount,
+      completedCount,
+      completionPct,
+      hasRaceInWeek,
+    };
+  }, [activities, completionIndex, events, todayIso, weekDays]);
+
+  const selectedStripDay = useMemo(
+    () =>
+      selectedWeekDayIso
+        ? currentWeekStrip.days.find((d) => d.dateIso === selectedWeekDayIso) ?? null
+        : null,
+    [currentWeekStrip.days, selectedWeekDayIso]
+  );
+
   // Helper to match an event with a realized activity
   const findMatchingActivity = (event: CalendarEvent): Activity | null =>
     completionIndex.completionByEventId.get(String(event.id))?.activity ?? null;
 
+  const findCompletion = (event: CalendarEvent): EventCompletion | null =>
+    completionIndex.completionByEventId.get(String(event.id)) ?? null;
+
   const totalTodayCards =
     todayPlanned.length + todayBonusActivities.length + todayBonusStrength.length;
 
+  const ringRadius = 10;
+  const ringCircumference = 2 * Math.PI * ringRadius;
+  const ringOffset =
+    ringCircumference * (1 - currentWeekStrip.completionPct / 100);
+  const stripLegendKinds: SessionKind[] = currentWeekStrip.hasRaceInWeek
+    ? ['easy', 'quality', 'long', 'strength', 'race']
+    : ['easy', 'quality', 'long', 'strength'];
+
   return (
     <div className="view-stack">
+      {/* 0. Runna-inspired Top Current-Week Strip */}
+      <section className="card overview-week-strip" aria-label="Semaine en cours">
+        <div className="overview-week-head">
+          <div className="overview-week-ring-wrap">
+            <svg
+              width="26"
+              height="26"
+              viewBox="0 0 26 26"
+              className="overview-week-ring"
+              aria-hidden="true"
+            >
+              <circle
+                cx="13"
+                cy="13"
+                r={ringRadius}
+                fill="none"
+                stroke="var(--border-strong)"
+                strokeWidth="3"
+              />
+              {currentWeekStrip.completionPct > 0 && (
+                <circle
+                  cx="13"
+                  cy="13"
+                  r={ringRadius}
+                  fill="none"
+                  stroke="var(--session-easy)"
+                  strokeWidth="3"
+                  strokeLinecap="round"
+                  strokeDasharray={ringCircumference}
+                  strokeDashoffset={ringOffset}
+                  transform="rotate(-90 13 13)"
+                />
+              )}
+            </svg>
+            <div className="overview-week-title-group">
+              <span className="overview-week-title">
+                Semaine {planProgress.currentWeekNum}
+              </span>
+              <span className="overview-week-dates">
+                {formatDateFr(weekStartIso, 'short')} – {formatDateFr(weekEndIso, 'short')}
+              </span>
+            </div>
+          </div>
+
+          <div className="overview-week-head-right">
+            <span className="overview-week-km mono">
+              <strong>{formatDistanceKm(weeklyVolume.actualMeters, 1)}</strong>
+              {weeklyVolume.plannedMeters > 0
+                ? ` / ${formatDistanceKm(weeklyVolume.plannedMeters, 1)}`
+                : ''}
+            </span>
+            <button
+              type="button"
+              className="overview-week-plan-link"
+              onClick={() => onNavigateTab('planning')}
+            >
+              Planning
+              <ArrowRight size={13} aria-hidden="true" />
+            </button>
+          </div>
+        </div>
+
+        <div className="runna-week-days" role="group" aria-label="Jours de la semaine en cours">
+          {currentWeekStrip.days.map((day) => {
+            const isSelected = selectedWeekDayIso === day.dateIso;
+            const dayNumber = Number(day.dateIso.slice(8, 10));
+            return (
+              <button
+                key={day.dateIso}
+                type="button"
+                aria-pressed={isSelected}
+                aria-label={`${formatDateFr(day.dateIso, 'long')} (${day.dots.length} séance${day.dots.length > 1 ? 's' : ''})`}
+                className={`runna-day-btn ${day.isToday ? 'is-today' : ''} ${
+                  isSelected ? 'is-selected' : ''
+                }`}
+                onClick={() =>
+                  setSelectedWeekDayIso((prev) => (prev === day.dateIso ? null : day.dateIso))
+                }
+              >
+                <span className="runna-day-weekday">
+                  {formatDateFr(day.dateIso, 'weekday')}
+                </span>
+                <span
+                  className={`runna-day-num mono ${day.isToday ? 'is-today' : ''} ${
+                    isSelected ? 'is-selected' : ''
+                  }`}
+                >
+                  {dayNumber}
+                </span>
+                <span className="runna-day-dots" aria-hidden="true">
+                  {day.dots.map((dot) => (
+                    <span
+                      key={dot.id}
+                      className={`runna-day-dot ${dot.completed ? 'is-completed' : ''}`}
+                      style={{ background: SESSION_KIND_META[dot.kind].colorVar }}
+                    />
+                  ))}
+                  {day.dots.length === 0 && day.holidayEvent && (
+                    <span
+                      className="runna-day-dot"
+                      style={{ background: SESSION_KIND_META.holiday.colorVar }}
+                    />
+                  )}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+
+        {selectedStripDay && (
+          <div className="overview-week-drawer">
+            <div className="overview-week-drawer-head">
+              <span className="overview-week-drawer-title" style={{ textTransform: 'capitalize' }}>
+                {formatDateFr(selectedStripDay.dateIso, 'long')}
+              </span>
+              <button
+                type="button"
+                className="icon-btn"
+                style={{ width: 32, height: 32 }}
+                onClick={() => setSelectedWeekDayIso(null)}
+                aria-label="Fermer le détail du jour"
+              >
+                <X size={15} />
+              </button>
+            </div>
+
+            {selectedStripDay.dayEvents.length === 0 &&
+            selectedStripDay.extraActivities.length === 0 ? (
+              <p className="cal-day-rest" style={{ padding: '4px 0' }}>
+                {selectedStripDay.holidayEvent
+                  ? `Repère : ${selectedStripDay.holidayEvent.name}`
+                  : 'Jour de repos'}
+              </p>
+            ) : (
+              <div className="cal-session-grid has-multi">
+                {selectedStripDay.dayEvents.map((ev) => {
+                  const kind = classifyCalendarEvent(ev);
+                  const meta = SESSION_KIND_META[kind];
+                  const comp = completionIndex.completionByEventId.get(String(ev.id)) ?? null;
+                  const isDone = isStrengthNoteEvent(ev) ? true : Boolean(comp?.isCompleted);
+                  const isStr = kind === 'strength';
+                  const durationStr = comp?.strengthLog
+                    ? `${comp.strengthLog.durationMin} min`
+                    : comp?.activity?.moving_time
+                      ? formatDuration(comp.activity.moving_time)
+                      : comp?.strengthNote?.moving_time
+                        ? formatDuration(comp.strengthNote.moving_time)
+                        : formatDuration(ev.moving_time);
+                  const distMeters = comp?.activity?.distance ?? estimateEventDistanceMeters(ev);
+
+                  return (
+                    <button
+                      key={`strip-${String(ev.id)}`}
+                      type="button"
+                      className={`cal-session-card ${isDone ? 'is-completed' : ''}`}
+                      style={{ '--session-accent': meta.colorVar } as CSSProperties}
+                      onClick={() =>
+                        setModalTarget({
+                          event: ev,
+                          matchingActivity: comp?.activity ?? null,
+                          completion: comp,
+                        })
+                      }
+                    >
+                      <div className="cal-session-card-top">
+                        <span className="cal-session-title">{cleanEventDisplayName(ev)}</span>
+                        {isDone && (
+                          <CheckCircle2
+                            size={16}
+                            className="cal-check-icon"
+                            aria-label="Séance réalisée"
+                          />
+                        )}
+                      </div>
+                      <span className="cal-session-meta mono">
+                        {isStr
+                          ? `Renfo · ${durationStr}`
+                          : comp?.activity
+                            ? `${formatDistanceKm(comp.activity.distance, 1)} · ${formatDuration(comp.activity.moving_time)}`
+                            : `${meta.shortLabel} · ${distMeters > 0 ? formatDistanceKm(distMeters, 1) : durationStr}`}
+                      </span>
+                    </button>
+                  );
+                })}
+
+                {selectedStripDay.extraActivities.map((act) => {
+                  const kind = classifyActivity(act);
+                  const meta = SESSION_KIND_META[kind];
+                  return (
+                    <button
+                      key={`strip-act-${act.id}`}
+                      type="button"
+                      className="cal-session-card is-completed"
+                      style={{ '--session-accent': meta.colorVar } as CSSProperties}
+                      onClick={() =>
+                        setModalTarget({
+                          event: activityToSyntheticEvent(act),
+                          matchingActivity: act,
+                        })
+                      }
+                    >
+                      <div className="cal-session-card-top">
+                        <span className="cal-session-title">{act.name}</span>
+                        <CheckCircle2
+                          size={16}
+                          className="cal-check-icon"
+                          aria-label="Activité réalisée"
+                        />
+                      </div>
+                      <span className="cal-session-meta mono">
+                        {act.distance && act.distance > 0
+                          ? `${formatDistanceKm(act.distance, 1)} · ${formatDuration(act.moving_time)}`
+                          : formatDuration(act.moving_time)}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        )}
+
+        <div className="session-legend-row" aria-label="Légende des couleurs de séance">
+          {stripLegendKinds.map((kind) => (
+            <span key={kind} className="session-legend-item">
+              <span
+                className="session-legend-dot"
+                style={{ background: SESSION_KIND_META[kind].colorVar }}
+                aria-hidden="true"
+              />
+              {SESSION_KIND_META[kind].shortLabel}
+            </span>
+          ))}
+        </div>
+      </section>
+
       {/* 1. Editorial Hero Banner */}
       <section className="overview-hero" aria-label="Synthèse et objectif">
         <div className="overview-hero-top">
@@ -1343,153 +1685,6 @@ export function OverviewView({ onNavigateTab, onOpenStrengthEvent }: OverviewVie
         </div>
       </section>
 
-      {/* 4. 7-Day Current Week Strip (Lun-Dim) */}
-      <section className="card" aria-label="Semaine en cours">
-        <div className="card-header">
-          <div>
-            <div className="card-kicker">Semaine en cours</div>
-            <h2 className="card-title">
-              Du {formatDateFr(weekStartIso, 'short')} au {formatDateFr(weekEndIso, 'short')}
-            </h2>
-          </div>
-          <button
-            type="button"
-            className="btn btn-secondary btn-sm"
-            style={{ minHeight: 44 }}
-            onClick={() => onNavigateTab('planning')}
-          >
-            Ouvrir Planning
-          </button>
-        </div>
-
-        <div className="week-strip-grid">
-          {weekDays.map((dayIso) => {
-            const isToday = dayIso === todayIso;
-            const dayEvents = events.filter((e) => {
-              if (completionIndex.usedStrengthNoteIds.has(String(e.id))) {
-                return false;
-              }
-              const start = e.start_date_local.slice(0, 10);
-              if (e.category === 'HOLIDAY') {
-                const end = (e.end_date_local ?? e.start_date_local).slice(0, 10);
-                return dayIso >= start && dayIso <= end;
-              }
-              return start === dayIso;
-            });
-
-            const extraActivities = activities.filter(
-              (a) =>
-                a.start_date_local.slice(0, 10) === dayIso &&
-                !completionIndex.pairedActivityIds.has(a.id)
-            );
-
-            return (
-              <div key={dayIso} className={`week-strip-day ${isToday ? 'is-today' : ''}`}>
-                <div className="week-strip-day-head">
-                  <span className="week-strip-weekday">
-                    {formatDateFr(dayIso, 'weekday')}
-                    {isToday ? ' · Auj.' : ''}
-                  </span>
-                  <span className="week-strip-date">{dayIso.slice(8, 10)}</span>
-                </div>
-
-                <div className="week-strip-items">
-                  {dayEvents.map((ev) => {
-                    const completion = completionIndex.completionByEventId.get(String(ev.id));
-                    const match = completion?.activity ?? null;
-                    const isDone = Boolean(completion?.isCompleted);
-                    const strength = isStrengthEvent(ev);
-                    const holiday = ev.category === 'HOLIDAY';
-                    const itemClass = holiday
-                      ? 'is-holiday'
-                      : strength
-                        ? 'is-strength'
-                        : 'is-run';
-
-                    const dotClass = holiday
-                      ? 'is-holiday'
-                      : ev.category === 'NOTE'
-                        ? 'is-note'
-                        : strength
-                          ? 'is-strength'
-                          : 'is-run';
-
-                    return (
-                      <button
-                        key={String(ev.id)}
-                        type="button"
-                        className={`week-strip-item ${itemClass}`}
-                        onClick={() => setModalTarget({ event: ev, matchingActivity: match })}
-                      >
-                        <span className="week-strip-item-type">
-                          <span className="week-strip-item-type-label">
-                            <span className={`type-dot ${dotClass}`} aria-hidden="true" />
-                            {holiday
-                              ? 'Repère'
-                              : ev.category === 'NOTE'
-                                ? 'Note'
-                                : strength
-                                  ? 'Renfo'
-                                  : 'Course'}
-                          </span>
-                          {isDone && (
-                            <CheckCircle2
-                              size={12}
-                              color="var(--status-ok)"
-                              aria-label="Séance réalisée"
-                            />
-                          )}
-                        </span>
-                        <span className="week-strip-item-title">{ev.name}</span>
-                        {!holiday && (estimateEventDistanceMeters(ev) > 0 || ev.moving_time) ? (
-                          <span className="week-strip-item-meta mono">
-                            {estimateEventDistanceMeters(ev) > 0
-                              ? formatDistanceKm(estimateEventDistanceMeters(ev), 1)
-                              : formatDuration(ev.moving_time)}
-                          </span>
-                        ) : null}
-                      </button>
-                    );
-                  })}
-
-                  {extraActivities.map((act) => (
-                    <button
-                      key={act.id}
-                      type="button"
-                      className="week-strip-item is-done"
-                      onClick={() =>
-                        setModalTarget({
-                          event: activityToSyntheticEvent(act),
-                          matchingActivity: act,
-                        })
-                      }
-                    >
-                      <span className="week-strip-item-type">
-                        <span className="week-strip-item-type-label">
-                          <span className="type-dot is-done" aria-hidden="true" />
-                          Réalisé
-                        </span>
-                        <CheckCircle2 size={12} color="var(--status-ok)" />
-                      </span>
-                      <span className="week-strip-item-title">{act.name}</span>
-                      <span className="week-strip-item-meta mono">
-                        {act.distance && act.distance > 0
-                          ? `${formatDistanceKm(act.distance, 1)} · ${formatPaceFromSpeed(act.average_speed)}`
-                          : formatDuration(act.moving_time)}
-                      </span>
-                    </button>
-                  ))}
-
-                  {dayEvents.length === 0 && extraActivities.length === 0 && (
-                    <div className="week-strip-rest">Repos</div>
-                  )}
-                </div>
-              </div>
-            );
-          })}
-        </div>
-      </section>
-
       {/* 5. Latest Coach Note / Wellness Note + Check-in Shortcut */}
       <section className="card overview-coach-card" aria-label="Bilan et consigne coach">
         <div className="overview-coach-body">
@@ -1538,6 +1733,7 @@ export function OverviewView({ onNavigateTab, onOpenStrengthEvent }: OverviewVie
         <WorkoutDetailModal
           event={modalTarget.event}
           matchingActivity={modalTarget.matchingActivity}
+          completion={modalTarget.completion ?? findCompletion(modalTarget.event)}
           onClose={() => setModalTarget(null)}
           onOpenStrengthEvent={onOpenStrengthEvent}
         />

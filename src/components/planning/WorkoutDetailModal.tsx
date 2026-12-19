@@ -29,12 +29,14 @@ import {
   parseWorkoutSegments,
 } from '../../utils/workoutParser';
 import { MUSCLE_GROUP_META, STRENGTH_EXERCISE_MAP } from '../../data/strengthLibrary';
+import type { EventCompletion } from '../../utils/sessionMatching';
 import { WorkoutProfileChart } from '../charts/WorkoutProfileChart';
 import '../../styles/planning.css';
 
 export interface WorkoutDetailModalProps {
   event: CalendarEvent;
   matchingActivity?: Activity | null;
+  completion?: EventCompletion | null;
   onClose: () => void;
   onOpenStrengthEvent?: (event: CalendarEvent) => void;
 }
@@ -76,6 +78,7 @@ function formatStrengthFlag(event: CalendarEvent): boolean {
 export function WorkoutDetailModal({
   event,
   matchingActivity = null,
+  completion = null,
   onClose,
   onOpenStrengthEvent,
 }: WorkoutDetailModalProps) {
@@ -101,6 +104,9 @@ export function WorkoutDetailModal({
 
   const isSyntheticCompletedOnly =
     matchingActivity != null && String(event.id) === String(matchingActivity.id);
+  const isCompleted = Boolean(
+    completion?.isCompleted || (matchingActivity && !isSyntheticCompletedOnly)
+  );
 
   const eventDateIso = event.start_date_local.slice(0, 10);
   const endDateIso = event.end_date_local ? event.end_date_local.slice(0, 10) : null;
@@ -186,7 +192,7 @@ export function WorkoutDetailModal({
                 </span>
               )}
               <span className="badge mono">{countdownLabel}</span>
-              {matchingActivity && !isSyntheticCompletedOnly && (
+              {isCompleted && !isSyntheticCompletedOnly && (
                 <span className="badge badge-ok">
                   <CheckCircle2 size={13} aria-hidden="true" />
                   Réalisé
@@ -373,6 +379,62 @@ export function WorkoutDetailModal({
           {/* STRENGTH SESSION DETAILS */}
           {isStrength && (
             <>
+              {completion?.isCompleted &&
+                (completion.strengthLog || completion.strengthNote || completion.activity) && (
+                  <div
+                    className="card card-compact"
+                    style={{
+                      background: 'var(--status-ok-soft)',
+                      borderColor: 'color-mix(in srgb, var(--status-ok) 35%, var(--border))',
+                    }}
+                  >
+                    <div
+                      className="planning-pill-row"
+                      style={{ justifyContent: 'space-between', marginBottom: 4 }}
+                    >
+                      <span
+                        style={{
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: 6,
+                          fontWeight: 700,
+                          fontSize: '0.86rem',
+                          color: 'var(--status-ok)',
+                        }}
+                      >
+                        <CheckCircle2 size={15} aria-hidden="true" />
+                        Séance de renforcement réalisée
+                      </span>
+                      <span className="mono" style={{ fontSize: '0.78rem', color: 'var(--text-secondary)' }}>
+                        {completion.strengthLog
+                          ? `${completion.strengthLog.durationMin} min`
+                          : completion.activity?.moving_time
+                            ? formatDuration(completion.activity.moving_time)
+                            : completion.strengthNote?.moving_time
+                              ? formatDuration(completion.strengthNote.moving_time)
+                              : formatDuration(event.moving_time)}
+                        {completion.strengthLog?.painScore != null
+                          ? ` · Douleur ${completion.strengthLog.painScore}/10`
+                          : ''}
+                      </span>
+                    </div>
+                    {(completion.strengthLog?.notes ||
+                      completion.strengthNote?.description?.trim()) && (
+                      <p
+                        style={{
+                          fontSize: '0.83rem',
+                          color: 'var(--text-secondary)',
+                          margin: 0,
+                          whiteSpace: 'pre-line',
+                        }}
+                      >
+                        {completion.strengthLog?.notes ||
+                          completion.strengthNote?.description?.trim()}
+                      </p>
+                    )}
+                  </div>
+                )}
+
               <div className="workout-modal-stats">
                 <div className="workout-modal-stat">
                   <span className="workout-modal-stat-label">Durée</span>

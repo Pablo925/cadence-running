@@ -1222,3 +1222,560 @@
   white-space: pre-line;
   word-break: break-word;
 }
+
+/* ==========================================================================
+   Runna-Inspired Top Week Strip (OverviewView) & Session Color Legend
+   ========================================================================== */
+
+.overview-week-strip {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 14px 16px;
+}
+
+@media (min-width: 720px) {
+  .overview-week-strip {
+    padding: 16px 20px;
+  }
+}
+
+.overview-week-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.overview-week-ring-wrap {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.overview-week-ring {
+  flex-shrink: 0;
+}
+
+.overview-week-title-group {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  line-height: 1.2;
+}
+
+@media (min-width: 520px) {
+  .overview-week-title-group {
+    flex-direction: row;
+    align-items: baseline;
+    gap: 8px;
+  }
+}
+
+.overview-week-title {
+  font-family: var(--font-display);
+  font-size: 1rem;
+  font-weight: 700;
+  color: var(--text);
+  letter-spacing: -0.02em;
+}
+
+.overview-week-dates {
+  font-size: 0.78rem;
+  color: var(--text-secondary);
+}
+
+.overview-week-head-right {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-shrink: 0;
+}
+
+.overview-week-km {
+  font-size: 0.78rem;
+  color: var(--text-secondary);
+}
+
+.overview-week-km strong {
+  color: var(--text);
+}
+
+.overview-week-plan-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 36px;
+  padding: 4px 10px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  color: var(--text);
+  font-size: 0.76rem;
+  font-weight: 600;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.overview-week-plan-link:hover {
+  border-color: var(--border-strong);
+  background: var(--surface);
+}
+
+.runna-week-days {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 4px;
+}
+
+.runna-day-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 5px;
+  min-height: 68px;
+  padding: 7px 2px 6px;
+  border-radius: 12px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--text);
+  cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.runna-day-btn:hover {
+  background: var(--surface-2);
+}
+
+.runna-day-btn.is-selected {
+  background: var(--surface-2);
+  border-color: var(--border-strong);
+}
+
+.runna-day-weekday {
+  font-size: 0.69rem;
+  font-weight: 600;
+  text-transform: capitalize;
+  color: var(--text-secondary);
+  line-height: 1;
+}
+
+.runna-day-btn.is-today .runna-day-weekday {
+  color: var(--text);
+  font-weight: 700;
+}
+
+.runna-day-num {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font-size: 0.84rem;
+  font-weight: 700;
+  color: var(--text);
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.runna-day-num.is-today {
+  background: var(--text);
+  color: var(--bg);
+}
+
+.runna-day-num.is-selected:not(.is-today) {
+  box-shadow: inset 0 0 0 1.5px var(--accent);
+  color: var(--accent-text);
+}
+
+.runna-day-dots {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-height: 8px;
+}
+
+.runna-day-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.runna-day-dot.is-completed {
+  box-shadow: 0 0 0 1.5px var(--surface), 0 0 0 2.5px rgba(52, 199, 123, 0.35);
+}
+
+.overview-week-drawer {
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.overview-week-drawer-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.overview-week-drawer-title {
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: var(--text);
+}
+
+.session-legend-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+  padding-top: 4px;
+}
+
+.session-legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
+.session-legend-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+/* ==========================================================================
+   Planning View — Runna-Inspired Day-by-Day Weekly Calendar
+   ========================================================================== */
+
+.cal-week-section {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  overflow: hidden;
+  box-shadow: var(--shadow-sm);
+}
+
+.cal-week-section.is-current {
+  border-color: color-mix(in srgb, var(--accent) 45%, var(--border));
+}
+
+.cal-week-header {
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  background: var(--surface);
+}
+
+@media (min-width: 720px) {
+  .cal-week-header {
+    padding: 18px 20px;
+  }
+}
+
+.cal-week-title-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.cal-week-range {
+  font-family: var(--font-display);
+  font-size: 1.04rem;
+  font-weight: 700;
+  color: var(--text);
+  letter-spacing: -0.02em;
+}
+
+.cal-week-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 9px;
+  border-radius: var(--radius-pill);
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  color: var(--text-secondary);
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+
+.cal-week-pill.is-current {
+  background: var(--text);
+  color: var(--bg);
+  border-color: transparent;
+}
+
+.cal-week-summary-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 14px;
+  font-size: 0.8rem;
+  color: var(--text-secondary);
+}
+
+.cal-week-summary-row strong {
+  color: var(--text);
+}
+
+.cal-week-done-stat {
+  color: var(--session-easy);
+  font-weight: 600;
+}
+
+.cal-week-holidays {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 2px;
+}
+
+.cal-week-holiday-banner {
+  width: 100%;
+  min-height: 40px;
+  padding: 7px 12px;
+  border-radius: 10px;
+  border: 1px solid color-mix(in srgb, var(--session-holiday) 30%, var(--border));
+  background: var(--session-holiday-soft);
+  color: var(--text);
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+
+.cal-week-holiday-banner svg {
+  color: var(--session-holiday);
+  flex-shrink: 0;
+}
+
+.cal-holiday-dates {
+  color: var(--text-secondary);
+  font-size: 0.74rem;
+  margin-left: auto;
+}
+
+.cal-week-empty {
+  padding: 14px 16px;
+  border-top: 1px solid var(--border);
+  font-size: 0.84rem;
+  color: var(--text-muted);
+}
+
+.cal-week-days {
+  display: flex;
+  flex-direction: column;
+}
+
+.cal-day-row {
+  display: flex;
+  align-items: stretch;
+  gap: 12px;
+  padding: 10px 14px;
+  border-top: 1px solid var(--border);
+  min-height: 58px;
+}
+
+@media (min-width: 720px) {
+  .cal-day-row {
+    padding: 12px 20px;
+    gap: 16px;
+  }
+}
+
+.cal-day-row.is-today {
+  background: color-mix(in srgb, var(--accent-soft) 24%, transparent);
+}
+
+.cal-day-gutter {
+  width: 44px;
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+}
+
+.cal-day-weekday {
+  font-size: 0.67rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  color: var(--text-muted);
+  line-height: 1;
+}
+
+.cal-day-weekday.is-today {
+  color: var(--accent-text);
+}
+
+.cal-day-num {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font-size: 0.92rem;
+  font-weight: 700;
+  color: var(--text);
+  line-height: 1;
+}
+
+.cal-day-num.is-today {
+  background: var(--text);
+  color: var(--bg);
+}
+
+.cal-day-body {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 7px;
+}
+
+.cal-day-rest {
+  font-size: 0.82rem;
+  color: var(--text-muted);
+  font-weight: 500;
+  padding: 6px 2px;
+}
+
+.cal-session-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 8px;
+}
+
+@media (min-width: 640px) {
+  .cal-session-grid.has-multi {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.cal-session-card {
+  position: relative;
+  width: 100%;
+  min-height: 56px;
+  padding: 10px 12px 10px 18px;
+  border-radius: 11px;
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  text-align: left;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 3px;
+  min-width: 0;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.cal-session-card::before {
+  content: '';
+  position: absolute;
+  left: 6px;
+  top: 8px;
+  bottom: 8px;
+  width: 3.5px;
+  border-radius: 999px;
+  background: var(--session-accent, var(--border-strong));
+}
+
+.cal-session-card:hover {
+  border-color: var(--border-strong);
+  background: var(--surface-elevated);
+}
+
+.cal-session-card.is-completed {
+  border-color: color-mix(in srgb, var(--status-ok) 30%, var(--border));
+}
+
+.cal-session-card-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.cal-session-title {
+  font-size: 0.87rem;
+  font-weight: 650;
+  color: var(--text);
+  line-height: 1.3;
+  word-break: break-word;
+  min-width: 0;
+}
+
+.cal-check-icon {
+  color: var(--session-easy);
+  flex-shrink: 0;
+  margin-top: 1px;
+}
+
+.cal-session-meta {
+  font-size: 0.75rem;
+  color: var(--text-secondary);
+  line-height: 1.3;
+}
+
+.cal-notes-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.cal-note-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  min-height: 36px;
+  padding: 5px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: 0.74rem;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.15s ease, color 0.15s ease, background-color 0.15s ease;
+}
+
+.cal-note-pill:hover {
+  border-color: var(--border-strong);
+  background: var(--surface-2);
+  color: var(--text);
+}
+
+.cal-note-pill svg {
+  color: var(--session-note);
+  flex-shrink: 0;
+}
+
+.cal-note-pill-text {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+
