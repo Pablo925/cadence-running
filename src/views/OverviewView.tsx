@@ -1,9 +1,19 @@
-import { useMemo, useState, type CSSProperties } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type CSSProperties,
+} from 'react';
 import {
   Activity as ActivityIcon,
   ArrowRight,
   Calendar,
   CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
   Clock,
   Dumbbell,
   Flag,
@@ -214,10 +224,6 @@ export function OverviewView({ onNavigateTab, onOpenStrengthEvent }: OverviewVie
   // Current week Lun-Dim
   const weekStartIso = useMemo(() => getWeekStartIso(todayIso), [todayIso]);
   const weekEndIso = useMemo(() => addDaysIso(weekStartIso, 6), [weekStartIso]);
-  const weekDays = useMemo(
-    () => Array.from({ length: 7 }, (_, i) => addDaysIso(weekStartIso, i)),
-    [weekStartIso]
-  );
 
   // KPI 1: Weekly volume (actual vs planned)
   const weeklyVolume = useMemo(() => {
@@ -367,86 +373,261 @@ export function OverviewView({ onNavigateTab, onOpenStrengthEvent }: OverviewVie
     return null;
   }, [events, healthSnapshot.latestCheckin]);
 
-  // Runna-inspired 7-day top week strip data
-  const currentWeekStrip = useMemo(() => {
-    let plannedCount = 0;
-    let completedCount = 0;
-    let hasRaceInWeek = false;
+  // Swipeable multi-week strip data (-4 weeks through end of plan)
+  const planAnchorWeekStart = useMemo(() => {
+    const plannedStarts = events
+      .filter((e) => e.category === 'WORKOUT' || e.category === 'RACE_A')
+      .map((e) => getWeekStartIso(e.start_date_local.slice(0, 10)))
+      .sort();
+    return plannedStarts[0] ?? '2026-12-14';
+  }, [events]);
 
-    const days = weekDays.map((dayIso) => {
-      const dayEvents = events
-        .filter((ev) => {
-          if (ev.category === 'HOLIDAY') return false;
-          if (completionIndex.usedStrengthNoteIds.has(String(ev.id))) return false;
-          if (ev.category === 'NOTE' && !isStrengthNoteEvent(ev)) return false;
-          return ev.start_date_local.slice(0, 10) === dayIso;
-        })
-        .sort((a, b) => a.start_date_local.localeCompare(b.start_date_local));
+  const stripWeeks = useMemo(() => {
+    const startWeek = addDaysIso(weekStartIso, -28);
+    let endWeek = '2027-03-08';
+    for (const ev of events) {
+      const w = getWeekStartIso(ev.start_date_local.slice(0, 10));
+      if (w > endWeek) endWeek = w;
+    }
 
-      const extraActivities = activities.filter(
-        (act) =>
-          act.start_date_local.slice(0, 10) === dayIso &&
-          !completionIndex.pairedActivityIds.has(act.id)
-      );
+    const weeks: Array<{
+      weekStart: string;
+      weekEnd: string;
+      isCurrent: boolean;
+      titleLabel: string;
+      actualKmMeters: number;
+      plannedKmMeters: number;
+      plannedCount: number;
+      completedCount: number;
+      completionPct: number;
+      hasRaceInWeek: boolean;
+      days: Array<{
+        dateIso: string;
+        isToday: boolean;
+        dayEvents: CalendarEvent[];
+        extraActivities: Activity[];
+        holidayEvent: CalendarEvent | null;
+        dots: Array<{ id: string; kind: SessionKind; completed: boolean }>;
+      }>;
+    }> = [];
 
-      const holidayEvent =
-        events.find((ev) => {
-          if (ev.category !== 'HOLIDAY') return false;
-          const start = ev.start_date_local.slice(0, 10);
-          const end = (ev.end_date_local ?? ev.start_date_local).slice(0, 10);
-          return dayIso >= start && dayIso <= end;
-        }) ?? null;
+    let cursor = startWeek;
+    let guard = 0;
 
-      const dots: Array<{ id: string; kind: SessionKind; completed: boolean }> = [];
+    while (cursor <= endWeek && guard < 26) {
+      const wStart = cursor;
+      const wEnd = addDaysIso(wStart, 6);
+      let plannedCount = 0;
+      let completedCount = 0;
+      let hasRaceInWeek = false;
+      let actualKmMeters = 0;
+      let plannedKmMeters = 0;
 
-      for (const ev of dayEvents) {
-        const kind = classifyCalendarEvent(ev);
-        if (kind === 'race') hasRaceInWeek = true;
-        const comp = completionIndex.completionByEventId.get(String(ev.id));
-        const isDone = isStrengthNoteEvent(ev) ? true : Boolean(comp?.isCompleted);
-        if (isPlannedWorkoutEvent(ev)) {
-          plannedCount += 1;
-          if (isDone) completedCount += 1;
+      for (const act of activities) {
+        const d = act.start_date_local.slice(0, 10);
+        if (d >= wStart && d <= wEnd && isRunType(act.type)) {
+          actualKmMeters += act.distance ?? 0;
         }
-        dots.push({ id: String(ev.id), kind, completed: isDone });
       }
 
-      for (const act of extraActivities) {
-        dots.push({
-          id: `act-${act.id}`,
-          kind: classifyActivity(act),
-          completed: true,
-        });
+      for (const ev of events) {
+        const d = ev.start_date_local.slice(0, 10);
+        if (
+          d >= wStart &&
+          d <= wEnd &&
+          (ev.category === 'WORKOUT' || ev.category === 'RACE_A' || ev.category === 'RACE_B') &&
+          isRunType(ev.type) &&
+          !isStrengthEvent(ev)
+        ) {
+          plannedKmMeters += estimateEventDistanceMeters(ev);
+        }
       }
 
-      return {
-        dateIso: dayIso,
-        isToday: dayIso === todayIso,
-        dayEvents,
-        extraActivities,
-        holidayEvent,
-        dots: dots.slice(0, 3),
-      };
+      const days = Array.from({ length: 7 }, (_, i) => {
+        const dayIso = addDaysIso(wStart, i);
+        const dayEvents = events
+          .filter((ev) => {
+            if (ev.category === 'HOLIDAY') return false;
+            if (completionIndex.usedStrengthNoteIds.has(String(ev.id))) return false;
+            if (ev.category === 'NOTE' && !isStrengthNoteEvent(ev)) return false;
+            return ev.start_date_local.slice(0, 10) === dayIso;
+          })
+          .sort((a, b) => a.start_date_local.localeCompare(b.start_date_local));
+
+        const extraActivities = activities.filter(
+          (act) =>
+            act.start_date_local.slice(0, 10) === dayIso &&
+            !completionIndex.pairedActivityIds.has(act.id)
+        );
+
+        const holidayEvent =
+          events.find((ev) => {
+            if (ev.category !== 'HOLIDAY') return false;
+            const start = ev.start_date_local.slice(0, 10);
+            const end = (ev.end_date_local ?? ev.start_date_local).slice(0, 10);
+            return dayIso >= start && dayIso <= end;
+          }) ?? null;
+
+        const dots: Array<{ id: string; kind: SessionKind; completed: boolean }> = [];
+
+        for (const ev of dayEvents) {
+          const kind = classifyCalendarEvent(ev);
+          if (kind === 'race') hasRaceInWeek = true;
+          const comp = completionIndex.completionByEventId.get(String(ev.id));
+          const isDone = isStrengthNoteEvent(ev) ? true : Boolean(comp?.isCompleted);
+          if (isPlannedWorkoutEvent(ev)) {
+            plannedCount += 1;
+            if (isDone) completedCount += 1;
+          }
+          dots.push({ id: String(ev.id), kind, completed: isDone });
+        }
+
+        for (const act of extraActivities) {
+          dots.push({
+            id: `act-${act.id}`,
+            kind: classifyActivity(act),
+            completed: true,
+          });
+        }
+
+        return {
+          dateIso: dayIso,
+          isToday: dayIso === todayIso,
+          dayEvents,
+          extraActivities,
+          holidayEvent,
+          dots: dots.slice(0, 3),
+        };
+      });
+
+      const relIdx = Math.round(daysBetween(planAnchorWeekStart, wStart) / 7);
+      const titleLabel = relIdx >= 0 ? `Semaine ${relIdx + 1}` : `S${relIdx}`;
+      const completionPct =
+        plannedCount > 0 ? Math.min(100, Math.round((completedCount / plannedCount) * 100)) : 0;
+
+      weeks.push({
+        weekStart: wStart,
+        weekEnd: wEnd,
+        isCurrent: wStart === weekStartIso,
+        titleLabel,
+        actualKmMeters,
+        plannedKmMeters,
+        plannedCount,
+        completedCount,
+        completionPct,
+        hasRaceInWeek,
+        days,
+      });
+
+      cursor = addDaysIso(cursor, 7);
+      guard += 1;
+    }
+
+    return weeks;
+  }, [activities, completionIndex, events, planAnchorWeekStart, todayIso, weekStartIso]);
+
+  const currentWeekIdx = useMemo(
+    () => Math.max(0, stripWeeks.findIndex((w) => w.isCurrent)),
+    [stripWeeks]
+  );
+
+  const [activeWeekIdx, setActiveWeekIdx] = useState<number>(currentWeekIdx);
+  const safeWeekIdx = Math.min(Math.max(0, activeWeekIdx), Math.max(0, stripWeeks.length - 1));
+  const displayedWeek = stripWeeks[safeWeekIdx] ?? stripWeeks[currentWeekIdx];
+
+  const weekTrackRef = useRef<HTMLDivElement | null>(null);
+  const hasAlignedTrackRef = useRef(false);
+  const lastTrackWidthRef = useRef(0);
+  const scrollRafRef = useRef<number | null>(null);
+  const safeWeekIdxRef = useRef(safeWeekIdx);
+  const stripWeeksRef = useRef(stripWeeks);
+  const selectedDayRef = useRef(selectedWeekDayIso);
+
+  useEffect(() => {
+    safeWeekIdxRef.current = safeWeekIdx;
+  }, [safeWeekIdx]);
+
+  useEffect(() => {
+    stripWeeksRef.current = stripWeeks;
+  }, [stripWeeks]);
+
+  useEffect(() => {
+    selectedDayRef.current = selectedWeekDayIso;
+  }, [selectedWeekDayIso]);
+
+  useLayoutEffect(() => {
+    const el = weekTrackRef.current;
+    if (!el || el.clientWidth <= 0 || hasAlignedTrackRef.current) return;
+    el.scrollLeft = currentWeekIdx * el.clientWidth;
+    lastTrackWidthRef.current = el.clientWidth;
+    hasAlignedTrackRef.current = true;
+    setActiveWeekIdx(currentWeekIdx);
+  }, [currentWeekIdx, stripWeeks.length]);
+
+  useEffect(() => {
+    const el = weekTrackRef.current;
+    if (!el || typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver(() => {
+      if (el.clientWidth > 0 && el.clientWidth !== lastTrackWidthRef.current) {
+        lastTrackWidthRef.current = el.clientWidth;
+        el.scrollLeft = safeWeekIdxRef.current * el.clientWidth;
+      }
     });
-
-    const completionPct =
-      plannedCount > 0 ? Math.min(100, Math.round((completedCount / plannedCount) * 100)) : 0;
-
-    return {
-      days,
-      plannedCount,
-      completedCount,
-      completionPct,
-      hasRaceInWeek,
+    ro.observe(el);
+    return () => {
+      ro.disconnect();
+      if (scrollRafRef.current != null) {
+        cancelAnimationFrame(scrollRafRef.current);
+      }
     };
-  }, [activities, completionIndex, events, todayIso, weekDays]);
+  }, []);
+
+  const handleWeekTrackScroll = useCallback(() => {
+    if (scrollRafRef.current != null) return;
+    scrollRafRef.current = requestAnimationFrame(() => {
+      scrollRafRef.current = null;
+      const el = weekTrackRef.current;
+      if (!el || el.clientWidth <= 0) return;
+      const weeks = stripWeeksRef.current;
+      const next = Math.min(
+        Math.max(0, Math.round(el.scrollLeft / el.clientWidth)),
+        Math.max(0, weeks.length - 1)
+      );
+      setActiveWeekIdx((prev) => (prev === next ? prev : next));
+      const openDay = selectedDayRef.current;
+      const targetWeek = weeks[next];
+      if (openDay && targetWeek && !targetWeek.days.some((d) => d.dateIso === openDay)) {
+        setSelectedWeekDayIso(null);
+      }
+    });
+  }, []);
+
+  const scrollToWeekIdx = useCallback(
+    (targetIdx: number) => {
+      const clamped = Math.min(Math.max(0, targetIdx), Math.max(0, stripWeeks.length - 1));
+      const targetWeek = stripWeeks[clamped];
+      if (
+        selectedWeekDayIso &&
+        targetWeek &&
+        !targetWeek.days.some((d) => d.dateIso === selectedWeekDayIso)
+      ) {
+        setSelectedWeekDayIso(null);
+      }
+      setActiveWeekIdx(clamped);
+      const el = weekTrackRef.current;
+      if (el && el.clientWidth > 0) {
+        el.scrollTo({ left: clamped * el.clientWidth, behavior: 'smooth' });
+      }
+    },
+    [selectedWeekDayIso, stripWeeks]
+  );
 
   const selectedStripDay = useMemo(
     () =>
-      selectedWeekDayIso
-        ? currentWeekStrip.days.find((d) => d.dateIso === selectedWeekDayIso) ?? null
+      selectedWeekDayIso && displayedWeek
+        ? displayedWeek.days.find((d) => d.dateIso === selectedWeekDayIso) ?? null
         : null,
-    [currentWeekStrip.days, selectedWeekDayIso]
+    [displayedWeek, selectedWeekDayIso]
   );
 
   // Helper to match an event with a realized activity
@@ -461,16 +642,16 @@ export function OverviewView({ onNavigateTab, onOpenStrengthEvent }: OverviewVie
 
   const ringRadius = 10;
   const ringCircumference = 2 * Math.PI * ringRadius;
-  const ringOffset =
-    ringCircumference * (1 - currentWeekStrip.completionPct / 100);
-  const stripLegendKinds: SessionKind[] = currentWeekStrip.hasRaceInWeek
+  const displayedCompletionPct = displayedWeek?.completionPct ?? 0;
+  const ringOffset = ringCircumference * (1 - displayedCompletionPct / 100);
+  const stripLegendKinds: SessionKind[] = displayedWeek?.hasRaceInWeek
     ? ['easy', 'quality', 'long', 'strength', 'race']
     : ['easy', 'quality', 'long', 'strength'];
 
   return (
     <div className="view-stack">
-      {/* 0. Runna-inspired Top Current-Week Strip */}
-      <section className="card overview-week-strip" aria-label="Semaine en cours">
+      {/* 0. Runna-inspired Swipeable Week Strip */}
+      <section className="card overview-week-strip" aria-label="Semaines d'entraînement">
         <div className="overview-week-head">
           <div className="overview-week-ring-wrap">
             <svg
@@ -488,7 +669,7 @@ export function OverviewView({ onNavigateTab, onOpenStrengthEvent }: OverviewVie
                 stroke="var(--border-strong)"
                 strokeWidth="3"
               />
-              {currentWeekStrip.completionPct > 0 && (
+              {displayedCompletionPct > 0 && (
                 <circle
                   cx="13"
                   cy="13"
@@ -505,21 +686,57 @@ export function OverviewView({ onNavigateTab, onOpenStrengthEvent }: OverviewVie
             </svg>
             <div className="overview-week-title-group">
               <span className="overview-week-title">
-                Semaine {planProgress.currentWeekNum}
+                {displayedWeek?.titleLabel ?? `Semaine ${planProgress.currentWeekNum}`}
               </span>
-              <span className="overview-week-dates">
-                {formatDateFr(weekStartIso, 'short')} – {formatDateFr(weekEndIso, 'short')}
-              </span>
+              {displayedWeek && (
+                <span className="overview-week-dates">
+                  {formatDateFr(displayedWeek.weekStart, 'short')} –{' '}
+                  {formatDateFr(displayedWeek.weekEnd, 'short')}
+                </span>
+              )}
             </div>
           </div>
 
           <div className="overview-week-head-right">
-            <span className="overview-week-km mono">
-              <strong>{formatDistanceKm(weeklyVolume.actualMeters, 1)}</strong>
-              {weeklyVolume.plannedMeters > 0
-                ? ` / ${formatDistanceKm(weeklyVolume.plannedMeters, 1)}`
-                : ''}
-            </span>
+            {displayedWeek && !displayedWeek.isCurrent && (
+              <button
+                type="button"
+                className="overview-week-today-pill"
+                onClick={() => scrollToWeekIdx(currentWeekIdx)}
+              >
+                En cours
+              </button>
+            )}
+
+            <div className="overview-week-nav-group" role="group" aria-label="Changer de semaine">
+              <button
+                type="button"
+                className="overview-week-nav-btn"
+                disabled={safeWeekIdx <= 0}
+                onClick={() => scrollToWeekIdx(safeWeekIdx - 1)}
+                aria-label="Semaine précédente"
+              >
+                <ChevronLeft size={15} aria-hidden="true" />
+              </button>
+              <button
+                type="button"
+                className="overview-week-nav-btn"
+                disabled={safeWeekIdx >= stripWeeks.length - 1}
+                onClick={() => scrollToWeekIdx(safeWeekIdx + 1)}
+                aria-label="Semaine suivante"
+              >
+                <ChevronRight size={15} aria-hidden="true" />
+              </button>
+            </div>
+
+            {displayedWeek && (
+              <span className="overview-week-km mono">
+                <strong>{formatDistanceKm(displayedWeek.actualKmMeters, 1)}</strong>
+                {displayedWeek.plannedKmMeters > 0
+                  ? ` / ${formatDistanceKm(displayedWeek.plannedKmMeters, 1)}`
+                  : ''}
+              </span>
+            )}
             <button
               type="button"
               className="overview-week-plan-link"
@@ -531,51 +748,64 @@ export function OverviewView({ onNavigateTab, onOpenStrengthEvent }: OverviewVie
           </div>
         </div>
 
-        <div className="runna-week-days" role="group" aria-label="Jours de la semaine en cours">
-          {currentWeekStrip.days.map((day) => {
-            const isSelected = selectedWeekDayIso === day.dateIso;
-            const dayNumber = Number(day.dateIso.slice(8, 10));
-            return (
-              <button
-                key={day.dateIso}
-                type="button"
-                aria-pressed={isSelected}
-                aria-label={`${formatDateFr(day.dateIso, 'long')} (${day.dots.length} séance${day.dots.length > 1 ? 's' : ''})`}
-                className={`runna-day-btn ${day.isToday ? 'is-today' : ''} ${
-                  isSelected ? 'is-selected' : ''
-                }`}
-                onClick={() =>
-                  setSelectedWeekDayIso((prev) => (prev === day.dateIso ? null : day.dateIso))
-                }
-              >
-                <span className="runna-day-weekday">
-                  {formatDateFr(day.dateIso, 'weekday')}
-                </span>
-                <span
-                  className={`runna-day-num mono ${day.isToday ? 'is-today' : ''} ${
-                    isSelected ? 'is-selected' : ''
-                  }`}
-                >
-                  {dayNumber}
-                </span>
-                <span className="runna-day-dots" aria-hidden="true">
-                  {day.dots.map((dot) => (
-                    <span
-                      key={dot.id}
-                      className={`runna-day-dot ${dot.completed ? 'is-completed' : ''}`}
-                      style={{ background: SESSION_KIND_META[dot.kind].colorVar }}
-                    />
-                  ))}
-                  {day.dots.length === 0 && day.holidayEvent && (
-                    <span
-                      className="runna-day-dot"
-                      style={{ background: SESSION_KIND_META.holiday.colorVar }}
-                    />
-                  )}
-                </span>
-              </button>
-            );
-          })}
+        <div
+          ref={weekTrackRef}
+          className="runna-week-track"
+          onScroll={handleWeekTrackScroll}
+          aria-label="Semaines défilables (glisser horizontalement)"
+        >
+          {stripWeeks.map((week) => (
+            <div key={week.weekStart} className="runna-week-slide">
+              <div className="runna-week-days" role="group" aria-label={week.titleLabel}>
+                {week.days.map((day) => {
+                  const isSelected = selectedWeekDayIso === day.dateIso;
+                  const dayNumber = Number(day.dateIso.slice(8, 10));
+                  return (
+                    <button
+                      key={day.dateIso}
+                      type="button"
+                      aria-pressed={isSelected}
+                      aria-label={`${formatDateFr(day.dateIso, 'long')} (${day.dots.length} séance${day.dots.length > 1 ? 's' : ''})`}
+                      className={`runna-day-btn ${day.isToday ? 'is-today' : ''} ${
+                        isSelected ? 'is-selected' : ''
+                      }`}
+                      onClick={() =>
+                        setSelectedWeekDayIso((prev) =>
+                          prev === day.dateIso ? null : day.dateIso
+                        )
+                      }
+                    >
+                      <span className="runna-day-weekday">
+                        {formatDateFr(day.dateIso, 'weekday')}
+                      </span>
+                      <span
+                        className={`runna-day-num mono ${day.isToday ? 'is-today' : ''} ${
+                          isSelected ? 'is-selected' : ''
+                        }`}
+                      >
+                        {dayNumber}
+                      </span>
+                      <span className="runna-day-dots" aria-hidden="true">
+                        {day.dots.map((dot) => (
+                          <span
+                            key={dot.id}
+                            className={`runna-day-dot ${dot.completed ? 'is-completed' : ''}`}
+                            style={{ background: SESSION_KIND_META[dot.kind].colorVar }}
+                          />
+                        ))}
+                        {day.dots.length === 0 && day.holidayEvent && (
+                          <span
+                            className="runna-day-dot"
+                            style={{ background: SESSION_KIND_META.holiday.colorVar }}
+                          />
+                        )}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          ))}
         </div>
 
         {selectedStripDay && (
