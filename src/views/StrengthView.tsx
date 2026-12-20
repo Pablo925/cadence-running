@@ -3,9 +3,12 @@ import {
   AlertTriangle,
   Calendar,
   CheckCircle2,
+  ChevronDown,
+  ChevronUp,
   Clock,
   Dumbbell,
   Eye,
+  FileText,
   Flame,
   Layers,
   Play,
@@ -23,7 +26,7 @@ import type {
 import { useTraining } from '../context/TrainingContext';
 import { buildEventCompletionMap, isStrengthEvent } from '../utils/sessionMatching';
 import { matchStrengthExercises } from '../utils/workoutParser';
-import { formatDateFr, toLocalDateIso } from '../utils/formatters';
+import { formatDateFr, formatDuration, toLocalDateIso } from '../utils/formatters';
 import {
   MUSCLE_GROUP_META,
   MUSCLE_GROUP_ORDER,
@@ -31,6 +34,7 @@ import {
   STRENGTH_EXERCISE_MAP,
   STRENGTH_ROUTINES,
 } from '../data/strengthLibrary';
+import { StructuredDescription } from '../components/common/StructuredDescription';
 import { ExerciseIllustration } from '../components/strength/ExerciseIllustration';
 import { GuidedWorkoutModal } from '../components/strength/GuidedWorkoutModal';
 import { MuscleBalanceMap } from '../components/strength/MuscleBalanceMap';
@@ -104,6 +108,7 @@ export function StrengthView({
   const [detailExercise, setDetailExercise] = useState<StrengthExercise | null>(null);
 
   const [enrichPlanWithCircuit, setEnrichPlanWithCircuit] = useState(false);
+  const [showProtocolDetails, setShowProtocolDetails] = useState(false);
   const [guidedSession, setGuidedSession] = useState<ActiveGuidedSession | null>(null);
   const [referenceNow] = useState<Date>(() => new Date());
 
@@ -224,7 +229,7 @@ export function StrengthView({
         <div>
           <h1>Renforcement & Biomécanique Coureur</h1>
           <p className="view-subtitle">
-            Protocole HSR Achille & essuie-glace intégré au renforcement complet des 5 chaînes du coureur.
+            HSR Achille, essuie-glace &amp; 5 chaînes du coureur.
           </p>
         </div>
 
@@ -265,15 +270,21 @@ export function StrengthView({
           {/* Next WeightTraining Event Card */}
           <div className="card strength-plan-hero">
             <div className="strength-plan-hero-top">
-              <div>
+              <div style={{ minWidth: 0, flex: 1 }}>
                 <div className="strength-plan-badges">
                   <span className="badge badge-strength">
                     <Calendar size={12} />
-                    Prochaine séance Intervals.icu
+                    Prochaine séance
                   </span>
                   {nextStrengthEvent && (
                     <span className="badge badge-accent">
                       {formatDateFr(nextStrengthEvent.start_date_local)}
+                    </span>
+                  )}
+                  {nextStrengthEvent?.moving_time != null && nextStrengthEvent.moving_time > 0 && (
+                    <span className="badge mono">
+                      <Clock size={12} aria-hidden="true" />
+                      {formatDuration(nextStrengthEvent.moving_time)}
                     </span>
                   )}
                 </div>
@@ -282,13 +293,11 @@ export function StrengthView({
                     ? nextStrengthEvent.name
                     : 'Aucune séance WeightTraining planifiée prochainement'}
                 </h2>
-                <p className="strength-plan-desc">
-                  {nextStrengthEvent?.description?.trim()
-                    ? nextStrengthEvent.description
-                    : nextStrengthEvent
-                      ? 'Exercices associés automatiquement à ta séance planifiée pour un suivi guidé étape par étape.'
-                      : 'Tu peux lancer à tout moment le Circuit Complet Coureur ou le Protocole HSR Achille & Essuie-glace ci-dessous.'}
-                </p>
+                {!nextStrengthEvent && (
+                  <p className="strength-plan-desc">
+                    Tu peux lancer à tout moment une routine structurée ci-dessous.
+                  </p>
+                )}
               </div>
 
               {nextStrengthEvent && (
@@ -333,6 +342,32 @@ export function StrengthView({
                     <span className="mono">{ex.setsDefault}×{ex.repsDefault.split(' ')[0]}</span>
                   </button>
                 ))}
+              </div>
+            )}
+
+            {nextStrengthEvent?.description?.trim() && (
+              <div>
+                <button
+                  type="button"
+                  className="strength-protocol-toggle"
+                  aria-expanded={showProtocolDetails}
+                  onClick={() => setShowProtocolDetails((prev) => !prev)}
+                >
+                  <span className="strength-protocol-toggle-left">
+                    <FileText size={15} aria-hidden="true" />
+                    Consignes du protocole
+                  </span>
+                  {showProtocolDetails ? (
+                    <ChevronUp size={16} aria-hidden="true" />
+                  ) : (
+                    <ChevronDown size={16} aria-hidden="true" />
+                  )}
+                </button>
+                {showProtocolDetails && (
+                  <div className="strength-protocol-drawer">
+                    <StructuredDescription text={nextStrengthEvent.description} />
+                  </div>
+                )}
               </div>
             )}
           </div>

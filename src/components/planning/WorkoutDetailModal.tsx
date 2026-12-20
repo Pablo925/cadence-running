@@ -30,6 +30,10 @@ import {
 } from '../../utils/workoutParser';
 import { MUSCLE_GROUP_META, STRENGTH_EXERCISE_MAP } from '../../data/strengthLibrary';
 import type { EventCompletion } from '../../utils/sessionMatching';
+import {
+  hasStructuredContent,
+  StructuredDescription,
+} from '../common/StructuredDescription';
 import { WorkoutProfileChart } from '../charts/WorkoutProfileChart';
 import '../../styles/planning.css';
 
@@ -420,17 +424,15 @@ export function WorkoutDetailModal({
                     </div>
                     {(completion.strengthLog?.notes ||
                       completion.strengthNote?.description?.trim()) && (
-                      <p
-                        style={{
-                          fontSize: '0.83rem',
-                          color: 'var(--text-secondary)',
-                          margin: 0,
-                          whiteSpace: 'pre-line',
-                        }}
-                      >
-                        {completion.strengthLog?.notes ||
-                          completion.strengthNote?.description?.trim()}
-                      </p>
+                      <div style={{ marginTop: 4 }}>
+                        <StructuredDescription
+                          text={
+                            completion.strengthLog?.notes ||
+                            completion.strengthNote?.description?.trim()
+                          }
+                          compact
+                        />
+                      </div>
                     )}
                   </div>
                 )}
@@ -577,18 +579,23 @@ export function WorkoutDetailModal({
           )}
 
           {/* FULL DESCRIPTION / COACH NOTE */}
-          {event.description && event.description.trim() && (
+          {hasStructuredContent(event.description, isRun && segments.length > 0) && (
             <div>
               <div className="card-kicker" style={{ marginBottom: 8 }}>
                 {isNote
-                  ? 'Contenu de la note'
+                  ? 'Bilan & consignes'
                   : isRace
                     ? 'Stratégie de course'
                     : isHoliday
                       ? 'Consignes de la période'
-                      : 'Consignes complètes'}
+                      : 'Consignes'}
               </div>
-              <div className="workout-description-box">{event.description.trim()}</div>
+              <div className="workout-description-box">
+                <StructuredDescription
+                  text={event.description}
+                  stripWorkoutDsl={isRun && segments.length > 0}
+                />
+              </div>
             </div>
           )}
 

@@ -948,3 +948,39 @@
   font-size: 0.75rem;
   color: var(--text-secondary);
 }
+
+/* Collapsible Protocol Details inside Next Strength Session Card */
+.strength-protocol-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  min-height: 44px;
+  padding: 9px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  color: var(--text);
+  font-size: 0.84rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.strength-protocol-toggle:hover {
+  border-color: var(--border-strong);
+  background: var(--surface-elevated);
+}
+
+.strength-protocol-toggle-left {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.strength-protocol-drawer {
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
+}
+

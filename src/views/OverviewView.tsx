@@ -9,7 +9,6 @@ import {
   Flag,
   Footprints,
   HeartPulse,
-  MapPin,
   Moon,
   Mountain,
   Play,
@@ -49,11 +48,11 @@ import {
 } from '../utils/sessionClassifier';
 import {
   estimateEventDistanceMeters,
-  extractObjectiveLine,
   matchStrengthExercises,
   parseWorkoutSegments,
 } from '../utils/workoutParser';
 import { STRENGTH_EXERCISE_MAP } from '../data/strengthLibrary';
+import { extractSummaryExcerpt } from '../components/common/StructuredDescription';
 import { WorkoutProfileChart } from '../components/charts/WorkoutProfileChart';
 import { WorkoutDetailModal } from '../components/planning/WorkoutDetailModal';
 import '../styles/planning.css';
@@ -124,8 +123,6 @@ export function OverviewView({ onNavigateTab, onOpenStrengthEvent }: OverviewVie
   const [selectedWeekDayIso, setSelectedWeekDayIso] = useState<string | null>(null);
 
   const todayIso = toLocalDateIso();
-  const firstName = athlete?.name?.split(' ')[0] ?? 'Pablo';
-  const city = athlete?.city ?? 'Paris';
 
   // Main race & holiday landmarks
   const mainRace = useMemo(
@@ -205,11 +202,6 @@ export function OverviewView({ onNavigateTab, onOpenStrengthEvent }: OverviewVie
   const nextRunSegments = useMemo(
     () => (nextRun ? parseWorkoutSegments(nextRun, runSettings) : []),
     [nextRun, runSettings]
-  );
-
-  const nextRunObjective = useMemo(
-    () => (nextRun ? extractObjectiveLine(nextRun.description) : ''),
-    [nextRun]
   );
 
   const nextStrengthExercises = useMemo(() => {
@@ -713,60 +705,41 @@ export function OverviewView({ onNavigateTab, onOpenStrengthEvent }: OverviewVie
         </div>
       </section>
 
-      {/* 1. Editorial Hero Banner */}
-      <section className="overview-hero" aria-label="Synthèse et objectif">
-        <div className="overview-hero-top">
-          <div>
-            <div className="overview-greeting-meta">
-              <span className="overview-session-metric">
-                <MapPin size={14} aria-hidden="true" />
-                {city}
-              </span>
-              <span className="overview-greeting-sep" aria-hidden="true">
-                ·
-              </span>
-              <span style={{ textTransform: 'capitalize' }}>
-                {formatDateFr(todayIso, 'long')}
-              </span>
-            </div>
-            <h1 className="overview-hero-title">Bonjour {firstName}, cap sur Paris</h1>
-            <p className="overview-hero-sub">
-              Progression maîtrisée : allure semi cible 5:00–5:06/km, cadence haute 166–170 spm
-              et protection continue du tendon d&apos;Achille droit et de l&apos;essuie-glace.
-            </p>
-          </div>
-
+      {/* 1. Compact Goal Strip */}
+      {((mainRace && raceCountdown) || upcomingHoliday) && (
+        <section className="card overview-goal-strip" aria-label="Objectif principal">
           {mainRace && raceCountdown && (
-            <div className="overview-race-panel">
-              <div className="overview-race-top">
-                <span className="badge badge-race">
-                  <Flag size={12} aria-hidden="true" />
-                  Objectif A
-                </span>
-                <span className="overview-race-countdown mono">{raceCountdown.label}</span>
+            <>
+              <div className="overview-goal-top">
+                <button
+                  type="button"
+                  className="overview-goal-btn"
+                  onClick={() =>
+                    setModalTarget({
+                      event: mainRace,
+                      matchingActivity: findMatchingActivity(mainRace),
+                    })
+                  }
+                >
+                  <Flag size={15} color="var(--accent)" aria-hidden="true" />
+                  <span className="overview-goal-text">
+                    <span className="overview-goal-name">
+                      {mainRace.name
+                        .replace(/^HOKA\s+/i, '')
+                        .replace(/\s*\([^)]*\)\s*/g, '')
+                        .trim()}
+                    </span>
+                    <span className="overview-goal-date">
+                      {formatDateFr(raceCountdown.raceDate, 'short')}
+                    </span>
+                  </span>
+                </button>
+                <span className="overview-goal-countdown mono">{raceCountdown.label}</span>
               </div>
-              <button
-                type="button"
-                onClick={() =>
-                  setModalTarget({
-                    event: mainRace,
-                    matchingActivity: findMatchingActivity(mainRace),
-                  })
-                }
-                style={{
-                  background: 'none',
-                  border: 'none',
-                  padding: 0,
-                  textAlign: 'left',
-                }}
-              >
-                <div className="overview-race-name">{mainRace.name}</div>
-                <div className="overview-race-date">
-                  {formatDateFr(raceCountdown.raceDate, 'long')}
-                </div>
-              </button>
+
               <div
                 className="overview-progress-track"
+                style={{ height: 5 }}
                 role="progressbar"
                 aria-valuenow={planProgress.pct}
                 aria-valuemin={0}
@@ -778,39 +751,41 @@ export function OverviewView({ onNavigateTab, onOpenStrengthEvent }: OverviewVie
                   style={{ width: `${planProgress.pct}%` }}
                 />
               </div>
-              <div className="overview-progress-meta mono">
-                <span>
-                  Semaine {planProgress.currentWeekNum}/{planProgress.totalWeeks}
-                </span>
-                <span>{planProgress.pct}% du plan</span>
-              </div>
-            </div>
+            </>
           )}
-        </div>
 
-        {upcomingHoliday && (
-          <div className="overview-landmark-row">
-            <button
-              type="button"
-              className="overview-landmark-btn"
-              onClick={() => setModalTarget({ event: upcomingHoliday })}
-            >
-              <Mountain size={15} color="var(--zone-z3)" aria-hidden="true" />
-              <span>{upcomingHoliday.name}</span>
-              <span className="badge badge-holiday mono">
-                {formatDateFr(upcomingHoliday.start_date_local, 'short')}
-                {upcomingHoliday.end_date_local
-                  ? ` – ${formatDateFr(upcomingHoliday.end_date_local, 'short')}`
-                  : ''}
-                {' · '}
-                {daysBetween(todayIso, upcomingHoliday.start_date_local.slice(0, 10)) > 0
-                  ? `J-${daysBetween(todayIso, upcomingHoliday.start_date_local.slice(0, 10))}`
-                  : 'En cours'}
+          <div className="overview-goal-foot">
+            {mainRace && raceCountdown ? (
+              <span className="mono overview-goal-progress-meta">
+                Sem. {planProgress.currentWeekNum}/{planProgress.totalWeeks} · {planProgress.pct}%
               </span>
-            </button>
+            ) : (
+              <span />
+            )}
+
+            {upcomingHoliday && (
+              <button
+                type="button"
+                className="overview-goal-holiday-chip"
+                onClick={() => setModalTarget({ event: upcomingHoliday })}
+              >
+                <Mountain size={13} color="var(--session-holiday)" aria-hidden="true" />
+                <span>
+                  {upcomingHoliday.name
+                    .replace(/^Vacances\s+/i, '')
+                    .replace(/\s*—\s*/g, ' · ')
+                    .replace(/Ski Alpin/i, 'Ski')}
+                </span>
+                <span className="mono overview-goal-holiday-cd">
+                  {daysBetween(todayIso, upcomingHoliday.start_date_local.slice(0, 10)) > 0
+                    ? `J-${daysBetween(todayIso, upcomingHoliday.start_date_local.slice(0, 10))}`
+                    : 'En cours'}
+                </span>
+              </button>
+            )}
           </div>
-        )}
-      </section>
+        </section>
+      )}
 
       {/* 2A. Today's Agenda (Planned Remaining + Completed Today + Rest Day) */}
       <section aria-label="Programme du jour">
@@ -981,7 +956,6 @@ export function OverviewView({ onNavigateTab, onOpenStrengthEvent }: OverviewVie
                 // Planned & still TODO today
                 if (kind === 'run') {
                   const segments = parseWorkoutSegments(event, runSettings);
-                  const objective = extractObjectiveLine(event.description);
                   return (
                     <article
                       key={String(event.id)}
@@ -1022,13 +996,6 @@ export function OverviewView({ onNavigateTab, onOpenStrengthEvent }: OverviewVie
                       {segments.length > 0 && (
                         <div>
                           <WorkoutProfileChart segments={segments} compact />
-                        </div>
-                      )}
-
-                      {objective && (
-                        <div className="overview-objective-box">
-                          <strong>Objectif : </strong>
-                          {objective}
                         </div>
                       )}
 
@@ -1264,13 +1231,13 @@ export function OverviewView({ onNavigateTab, onOpenStrengthEvent }: OverviewVie
                 <div>
                   <h3 className="overview-session-title">
                     {activeHolidayToday
-                      ? `Aucune séance planifiée · ${activeHolidayToday.name}`
-                      : "Aucune séance prévue aujourd'hui"}
+                      ? `Vacances · ${activeHolidayToday.name}`
+                      : 'Repos'}
                   </h3>
-                  <p className="view-subtitle" style={{ marginTop: 4 }}>
+                  <p className="view-subtitle" style={{ marginTop: 2 }}>
                     {activeHolidayToday
-                      ? "Journée libre en période de vacances : priorité au plaisir, à la mobilité et à l'écoute du tendon d'Achille."
-                      : 'Profite de cette journée de repos pour la récupération musculaire et tendineuse.'}
+                      ? 'Mobilité & écoute du tendon'
+                      : 'Récupération musculaire et tendineuse'}
                   </p>
                 </div>
               </div>
@@ -1278,7 +1245,7 @@ export function OverviewView({ onNavigateTab, onOpenStrengthEvent }: OverviewVie
               {hasTodayCheckin ? (
                 <span className="badge badge-ok" style={{ flexShrink: 0 }}>
                   <CheckCircle2 size={12} aria-hidden="true" />
-                  Check-in santé du jour enregistré
+                  Check-in OK
                 </span>
               ) : (
                 <button
@@ -1292,51 +1259,6 @@ export function OverviewView({ onNavigateTab, onOpenStrengthEvent }: OverviewVie
                 </button>
               )}
             </div>
-
-            {nextUpcomingOverall && (
-              <div className="overview-rest-next">
-                <div className="overview-rest-next-info">
-                  <div className="planning-pill-row">
-                    <span className="card-kicker">Prochaine séance à venir</span>
-                    <span className="badge badge-accent">
-                      <Calendar size={12} aria-hidden="true" />
-                      {formatUpcomingDateLabel(nextUpcomingOverall.start_date_local, todayIso)}
-                    </span>
-                    {daysBetween(todayIso, nextUpcomingOverall.start_date_local.slice(0, 10)) >
-                      1 && (
-                      <span className="badge mono">
-                        {formatRelativeGapLabel(nextUpcomingOverall.start_date_local, todayIso)}
-                      </span>
-                    )}
-                  </div>
-                  <div className="overview-rest-next-title">
-                    <span
-                      className={`type-dot ${
-                        isStrengthEvent(nextUpcomingOverall)
-                          ? 'type-dot-strength'
-                          : 'type-dot-run'
-                      }`}
-                      aria-hidden="true"
-                    />
-                    <span>{nextUpcomingOverall.name}</span>
-                  </div>
-                </div>
-
-                <button
-                  type="button"
-                  className="btn btn-secondary"
-                  style={{ minHeight: 44, flexShrink: 0 }}
-                  onClick={() =>
-                    setModalTarget({
-                      event: nextUpcomingOverall,
-                      matchingActivity: findMatchingActivity(nextUpcomingOverall),
-                    })
-                  }
-                >
-                  Voir la séance
-                </button>
-              </div>
-            )}
           </article>
         )}
       </section>
@@ -1403,13 +1325,6 @@ export function OverviewView({ onNavigateTab, onOpenStrengthEvent }: OverviewVie
               {nextRunSegments.length > 0 && (
                 <div>
                   <WorkoutProfileChart segments={nextRunSegments} compact />
-                </div>
-              )}
-
-              {nextRunObjective && (
-                <div className="overview-objective-box">
-                  <strong>Objectif : </strong>
-                  {nextRunObjective}
                 </div>
               )}
 
@@ -1691,19 +1606,26 @@ export function OverviewView({ onNavigateTab, onOpenStrengthEvent }: OverviewVie
           <div className="planning-pill-row">
             <span className="badge badge-ok">
               <StickyNote size={13} aria-hidden="true" />
-              {latestCoachBrief ? latestCoachBrief.title : 'Suivi Coach & Tendons'}
+              {latestCoachBrief?.kind === 'wellness' ? 'Dernier ressenti' : 'Bilan Coach'}
             </span>
             {latestCoachBrief && (
               <span className="badge mono">{formatDateFr(latestCoachBrief.dateIso, 'medium')}</span>
             )}
           </div>
 
+          {latestCoachBrief && (
+            <h3 className="overview-coach-title">
+              {latestCoachBrief.title.replace(/^Bilan\s+Coach\s*[—–-]\s*/i, '').trim()}
+            </h3>
+          )}
+
           {latestCoachBrief && latestCoachBrief.body ? (
-            <p className="overview-coach-text">{latestCoachBrief.body}</p>
+            <p className="overview-coach-excerpt">
+              {extractSummaryExcerpt(latestCoachBrief.body, 175)}
+            </p>
           ) : (
-            <p className="overview-coach-text">
-              Aucune note coach ou commentaire de check-in récent. Pense à enregistrer ton ressenti
-              Achille &amp; essuie-glace après tes sorties ou au réveil.
+            <p className="overview-coach-excerpt">
+              Aucune note coach récente. Enregistre ton ressenti après ta séance.
             </p>
           )}
         </div>
@@ -1715,7 +1637,7 @@ export function OverviewView({ onNavigateTab, onOpenStrengthEvent }: OverviewVie
               className="btn btn-secondary"
               onClick={() => setModalTarget({ event: latestCoachBrief.event })}
             >
-              Lire la note
+              Lire le bilan
             </button>
           )}
           <button

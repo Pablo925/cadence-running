@@ -23,6 +23,8 @@ import type {
 } from '../types/training';
 import { parseCoachComments } from '../utils/coachCodec';
 import { formatDateFr, formatSleepHours, toLocalDateIso } from '../utils/formatters';
+import { isStrengthNoteEvent } from '../utils/sessionMatching';
+import { StructuredDescription } from '../components/common/StructuredDescription';
 import '../styles/health.css';
 
 // SVG Geometry Constants
@@ -625,7 +627,7 @@ export function HealthCoachView() {
     const items: JournalFeedItem[] = [];
 
     const noteEvents = events.filter(
-      (ev: CalendarEvent) => ev.category === 'NOTE'
+      (ev: CalendarEvent) => ev.category === 'NOTE' && !isStrengthNoteEvent(ev)
     );
     for (const ev of noteEvents) {
       const dateIso = ev.start_date_local.slice(0, 10);
@@ -2080,7 +2082,13 @@ export function HealthCoachView() {
                     </div>
 
                     <div className="journal-entry-title">{item.title}</div>
-                    <p className="journal-entry-body">{item.body}</p>
+                    <div className="journal-entry-body">
+                      <StructuredDescription
+                        text={item.body}
+                        compact
+                        collapsibleLimit={2}
+                      />
+                    </div>
 
                     {item.kind === 'wellness' && (
                       <div className="journal-entry-badges">
