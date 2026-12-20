@@ -1,7 +1,7 @@
-import { useEffect, useState } from 'react';
-import { Maximize2, Pause, Play, X } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { Maximize2, Pause, Play, Video, X } from 'lucide-react';
 import type { StrengthExercise } from '../../types/training';
-import { getExerciseImageSrc } from '../../data/exerciseAssets';
+import { getExerciseImageSrc, getExerciseVideoSrc } from '../../data/exerciseAssets';
 import '../../styles/exercise-media.css';
 
 export type TempoStage = 'up' | 'hold' | 'down' | 'iso';
@@ -47,7 +47,12 @@ export function ExerciseIllustration({
 }: ExerciseIllustrationProps) {
   const [localPhase, setLocalPhase] = useState<1 | 2>(phase);
   const [localAnimate, setLocalAnimate] = useState<boolean>(animate);
+  const [videoPlaying, setVideoPlaying] = useState<boolean>(() => !compact || animate);
+  const [videoError, setVideoError] = useState<boolean>(false);
   const [lightboxOpen, setLightboxOpen] = useState<boolean>(false);
+
+  const mainVideoRef = useRef<HTMLVideoElement | null>(null);
+  const lightboxVideoRef = useRef<HTMLVideoElement | null>(null);
 
   const [prevProps, setPrevProps] = useState({
     exerciseId: exercise.id,
@@ -55,17 +60,24 @@ export function ExerciseIllustration({
     animate,
   });
 
-  if (
+  if (prevProps.exerciseId !== exercise.id) {
+    setPrevProps({ exerciseId: exercise.id, phase, animate });
+    setLocalPhase(phase);
+    setLocalAnimate(animate);
+    setVideoError(false);
+    setVideoPlaying(!compact || animate);
+  } else if (
     !externalControlled &&
-    (prevProps.exerciseId !== exercise.id ||
-      prevProps.phase !== phase ||
-      prevProps.animate !== animate)
+    (prevProps.phase !== phase || prevProps.animate !== animate)
   ) {
     setPrevProps({ exerciseId: exercise.id, phase, animate });
     setLocalPhase(phase);
     setLocalAnimate(animate);
   }
 
+  const videoSrc = getExerciseVideoSrc(exercise.illustrationId);
+  const hasVideo = Boolean(videoSrc) && !videoError;
+  const isVideoPlaying = externalControlled ? animate : videoPlaying;
   const isAnimating = externalControlled ? animate : localAnimate;
   const isIsoExercise = exercise.tempo.up === 0 && exercise.tempo.hold > 0;
 
@@ -77,7 +89,25 @@ export function ExerciseIllustration({
   }));
 
   useEffect(() => {
-    if (!isAnimating) {
+    if (!hasVideo) return;
+    const vid = mainVideoRef.current;
+    if (!vid) return;
+    if (isVideoPlaying && !lightboxOpen) {
+      vid.play().catch(() => undefined);
+    } else {
+      vid.pause();
+    }
+  }, [hasVideo, isVideoPlaying, lightboxOpen, videoSrc]);
+
+  useEffect(() => {
+    if (!hasVideo || !lightboxOpen) return;
+    const vid = lightboxVideoRef.current;
+    if (!vid) return;
+    vid.play().catch(() => undefined);
+  }, [hasVideo, lightboxOpen, videoSrc]);
+
+  useEffect(() => {
+    if (!isAnimating || hasVideo) {
       return;
     }
 
@@ -176,6 +206,7 @@ export function ExerciseIllustration({
     return () => window.cancelAnimationFrame(rafId);
   }, [
     isAnimating,
+    hasVideo,
     externalControlled,
     tempoStage,
     isIsoExercise,
@@ -207,7 +238,7 @@ export function ExerciseIllustration({
   const barPct = Math.max(0, Math.min(100, barProgress * 100));
   const isHolding = isAnimating && (animFrame.stage === 'hold' || animFrame.stage === 'iso');
   const imgSrc = getExerciseImageSrc(exercise.illustrationId);
-  const showTempoBar = isAnimating || externalControlled;
+  const showTempoBar = !hasVideo && (isAnimating || externalControlled);
 
   const handleSelectHalf = (nextPhase: 1 | 2) => {
     if (externalControlled) {
@@ -220,39 +251,76 @@ export function ExerciseIllustration({
 
   const handleToggleAnimate = () => {
     if (externalControlled) return;
+    if (hasVideo) {
+      setVideoPlaying((prev) => !prev);
+      return;
+    }
     setLocalAnimate((prev) => !prev);
   };
 
   const renderMediaPlate = (forLightbox = false) => (
     <>
       <div className="ex-media-frame">
-        <img
-          src={imgSrc}
-          alt={`${exercise.name} — 1. ${exercise.phase1Label} / 2. ${exercise.phase2Label}`}
-          className="ex-media-img"
-          loading={forLightbox ? 'eager' : 'lazy'}
-          decoding="async"
-        />
+        {hasVideo ? (
+          <>
+            <video
+              ref={forLightbox ? lightboxVideoRef : mainVideoRef}
+              src={videoSrc!}
+              poster={imgSrc}
+              className="ex-media-video"
+              loop
+              muted
+              playsInline
+              autoPlay={forLightbox || !compact || isVideoPlaying}
+              preload={forLightbox || !compact ? 'auto' : 'metadata'}
+              onError={() => setVideoError(true)}
+            />
+            {!forLightbox && !externalControlled && (
+              <button
+                type="button"
+                className="ex-video-tap-overlay"
+                onClick={handleToggleAnimate}
+                aria-label={isVideoPlaying ? 'Mettre la vidéo en pause' : 'Lire la vidéo'}
+              >
+                {!isVideoPlaying && (
+                  <span className="ex-video-play-badge" aria-hidden="true">
+                    <Play size={18} fill="currentColor" />
+                  </span>
+                )}
+              </button>
+            )}
+          </>
+        ) : (
+          <>
+            <img
+              src={imgSrc}
+              alt={`${exercise.name} — 1. ${exercise.phase1Label} / 2. ${exercise.phase2Label}`}
+              className="ex-media-img"
+              loading={forLightbox ? 'eager' : 'lazy'}
+              decoding="async"
+            />
 
-        <div className="ex-media-split">
-          <button
-            type="button"
-            className={`ex-media-half ${activePhase === 1 ? 'is-active' : 'is-dimmed'}`}
-            onClick={() => handleSelectHalf(1)}
-            aria-label={`Phase 1 Départ : ${exercise.phase1Label}`}
-            aria-pressed={activePhase === 1}
-          />
-          <button
-            type="button"
-            className={`ex-media-half ${activePhase === 2 ? 'is-active' : 'is-dimmed'}`}
-            onClick={() => handleSelectHalf(2)}
-            aria-label={`Phase 2 Effort : ${exercise.phase2Label}`}
-            aria-pressed={activePhase === 2}
-          />
-        </div>
+            <div className="ex-media-split">
+              <button
+                type="button"
+                className={`ex-media-half ${activePhase === 1 ? 'is-active' : 'is-dimmed'}`}
+                onClick={() => handleSelectHalf(1)}
+                aria-label={`Phase 1 Départ : ${exercise.phase1Label}`}
+                aria-pressed={activePhase === 1}
+              />
+              <button
+                type="button"
+                className={`ex-media-half ${activePhase === 2 ? 'is-active' : 'is-dimmed'}`}
+                onClick={() => handleSelectHalf(2)}
+                aria-label={`Phase 2 Effort : ${exercise.phase2Label}`}
+                aria-pressed={activePhase === 2}
+              />
+            </div>
+          </>
+        )}
       </div>
 
-      {(showTempoBar || forLightbox) && (
+      {(showTempoBar || (forLightbox && !hasVideo)) && (
         <div className="ex-tempo-bar-wrap" aria-live="off">
           <div className="ex-tempo-track">
             <div
@@ -281,22 +349,29 @@ export function ExerciseIllustration({
 
         {compact && !externalControlled ? (
           <div className="ex-compact-bar">
-            <div className="ex-compact-seg" role="group" aria-label="Phase du mouvement">
-              <button
-                type="button"
-                className={`ex-compact-seg-btn ${!isAnimating && activePhase === 1 ? 'is-active' : ''}`}
-                onClick={() => handleSelectHalf(1)}
-              >
-                Départ
-              </button>
-              <button
-                type="button"
-                className={`ex-compact-seg-btn ${!isAnimating && activePhase === 2 ? 'is-active' : ''}`}
-                onClick={() => handleSelectHalf(2)}
-              >
-                Effort
-              </button>
-            </div>
+            {hasVideo ? (
+              <span className="ex-video-pill">
+                <Video size={12} aria-hidden="true" />
+                Vidéo
+              </span>
+            ) : (
+              <div className="ex-compact-seg" role="group" aria-label="Phase du mouvement">
+                <button
+                  type="button"
+                  className={`ex-compact-seg-btn ${!isAnimating && activePhase === 1 ? 'is-active' : ''}`}
+                  onClick={() => handleSelectHalf(1)}
+                >
+                  Départ
+                </button>
+                <button
+                  type="button"
+                  className={`ex-compact-seg-btn ${!isAnimating && activePhase === 2 ? 'is-active' : ''}`}
+                  onClick={() => handleSelectHalf(2)}
+                >
+                  Effort
+                </button>
+              </div>
+            )}
 
             <div className="ex-compact-actions">
               <button
@@ -310,11 +385,17 @@ export function ExerciseIllustration({
               </button>
               <button
                 type="button"
-                className={`ex-compact-action-btn ${isAnimating ? 'is-playing' : ''}`}
+                className={`ex-compact-action-btn ${(hasVideo ? isVideoPlaying : isAnimating) ? 'is-playing' : ''}`}
                 onClick={handleToggleAnimate}
               >
-                {isAnimating ? <Pause size={12} /> : <Play size={12} />}
-                {isAnimating ? 'Pause' : 'Animer'}
+                {(hasVideo ? isVideoPlaying : isAnimating) ? <Pause size={12} /> : <Play size={12} />}
+                {hasVideo
+                  ? isVideoPlaying
+                    ? 'Pause'
+                    : 'Lire'
+                  : isAnimating
+                    ? 'Pause'
+                    : 'Animer'}
               </button>
             </div>
           </div>
@@ -322,10 +403,19 @@ export function ExerciseIllustration({
           <>
             <div className="ex-media-caption">
               <span className="ex-media-caption-text">
-                <span className={`strength-phase-dot ${isEffort ? 'is-effort' : ''}`} />
-                <span>
-                  {isEffort ? `2 · ${exercise.phase2Label}` : `1 · ${exercise.phase1Label}`}
-                </span>
+                {hasVideo ? (
+                  <>
+                    <span className="strength-phase-dot is-effort" />
+                    <span>Boucle vidéo · {exercise.tempo.label}</span>
+                  </>
+                ) : (
+                  <>
+                    <span className={`strength-phase-dot ${isEffort ? 'is-effort' : ''}`} />
+                    <span>
+                      {isEffort ? `2 · ${exercise.phase2Label}` : `1 · ${exercise.phase1Label}`}
+                    </span>
+                  </>
+                )}
               </span>
 
               {externalControlled && (
@@ -333,7 +423,7 @@ export function ExerciseIllustration({
                   type="button"
                   className="icon-btn"
                   onClick={() => setLightboxOpen(true)}
-                  aria-label="Agrandir l'illustration"
+                  aria-label="Agrandir le guide visuel"
                   title="Agrandir"
                 >
                   <Maximize2 size={15} />
@@ -343,37 +433,54 @@ export function ExerciseIllustration({
 
             {!externalControlled && (
               <div className="ex-media-controls">
-                <div className="segmented" role="group" aria-label="Phase du mouvement">
-                  <button
-                    type="button"
-                    className={`segmented-btn ${!isAnimating && activePhase === 1 ? 'is-active' : ''}`}
-                    onClick={() => handleSelectHalf(1)}
-                  >
-                    1 · Départ
-                  </button>
-                  <button
-                    type="button"
-                    className={`segmented-btn ${!isAnimating && activePhase === 2 ? 'is-active' : ''}`}
-                    onClick={() => handleSelectHalf(2)}
-                  >
-                    2 · Effort
-                  </button>
-                </div>
+                {!hasVideo ? (
+                  <div className="segmented" role="group" aria-label="Phase du mouvement">
+                    <button
+                      type="button"
+                      className={`segmented-btn ${!isAnimating && activePhase === 1 ? 'is-active' : ''}`}
+                      onClick={() => handleSelectHalf(1)}
+                    >
+                      1 · Départ
+                    </button>
+                    <button
+                      type="button"
+                      className={`segmented-btn ${!isAnimating && activePhase === 2 ? 'is-active' : ''}`}
+                      onClick={() => handleSelectHalf(2)}
+                    >
+                      2 · Effort
+                    </button>
+                  </div>
+                ) : (
+                  <span className="ex-video-pill">
+                    <Video size={12} aria-hidden="true" />
+                    Boucle vidéo
+                  </span>
+                )}
 
                 <div className="ex-media-controls-right">
                   <button
                     type="button"
-                    className={`btn btn-sm ${isAnimating ? 'btn-primary' : 'btn-secondary'}`}
+                    className={`btn btn-sm ${(hasVideo ? isVideoPlaying : isAnimating) ? 'btn-primary' : 'btn-secondary'}`}
                     onClick={handleToggleAnimate}
                   >
-                    {isAnimating ? <Pause size={14} /> : <Play size={14} />}
-                    {isAnimating ? 'Pause' : 'Animer le tempo'}
+                    {(hasVideo ? isVideoPlaying : isAnimating) ? (
+                      <Pause size={14} />
+                    ) : (
+                      <Play size={14} />
+                    )}
+                    {hasVideo
+                      ? isVideoPlaying
+                        ? 'Pause'
+                        : 'Lire la vidéo'
+                      : isAnimating
+                        ? 'Pause'
+                        : 'Animer le tempo'}
                   </button>
                   <button
                     type="button"
                     className="icon-btn"
                     onClick={() => setLightboxOpen(true)}
-                    aria-label="Agrandir l'illustration"
+                    aria-label="Agrandir le guide visuel"
                     title="Agrandir"
                   >
                     <Maximize2 size={16} />
@@ -390,7 +497,7 @@ export function ExerciseIllustration({
           className="ex-lightbox-backdrop"
           role="dialog"
           aria-modal="true"
-          aria-label={`Illustration grand format : ${exercise.name}`}
+          aria-label={`Démonstration grand format : ${exercise.name}`}
           onClick={(e) => {
             if (e.target === e.currentTarget) setLightboxOpen(false);
           }}
@@ -415,25 +522,40 @@ export function ExerciseIllustration({
               {renderMediaPlate(true)}
 
               <div className="ex-lightbox-legends">
-                <button
-                  type="button"
-                  className={`ex-lightbox-legend-card ${activePhase === 1 ? 'is-active' : ''}`}
-                  onClick={() => handleSelectHalf(1)}
-                >
-                  <span className="ex-lightbox-legend-kicker">1 · Départ (gauche)</span>
-                  <span className="ex-lightbox-legend-text">{exercise.phase1Label}</span>
-                </button>
-                <button
-                  type="button"
-                  className={`ex-lightbox-legend-card ${activePhase === 2 ? 'is-active' : ''}`}
-                  onClick={() => handleSelectHalf(2)}
-                >
-                  <span className="ex-lightbox-legend-kicker">2 · Effort (droite)</span>
-                  <span className="ex-lightbox-legend-text">{exercise.phase2Label}</span>
-                </button>
+                {hasVideo ? (
+                  <>
+                    <div className="ex-lightbox-legend-card">
+                      <span className="ex-lightbox-legend-kicker">1 · Départ</span>
+                      <span className="ex-lightbox-legend-text">{exercise.phase1Label}</span>
+                    </div>
+                    <div className="ex-lightbox-legend-card">
+                      <span className="ex-lightbox-legend-kicker">2 · Effort</span>
+                      <span className="ex-lightbox-legend-text">{exercise.phase2Label}</span>
+                    </div>
+                  </>
+                ) : (
+                  <>
+                    <button
+                      type="button"
+                      className={`ex-lightbox-legend-card ${activePhase === 1 ? 'is-active' : ''}`}
+                      onClick={() => handleSelectHalf(1)}
+                    >
+                      <span className="ex-lightbox-legend-kicker">1 · Départ (gauche)</span>
+                      <span className="ex-lightbox-legend-text">{exercise.phase1Label}</span>
+                    </button>
+                    <button
+                      type="button"
+                      className={`ex-lightbox-legend-card ${activePhase === 2 ? 'is-active' : ''}`}
+                      onClick={() => handleSelectHalf(2)}
+                    >
+                      <span className="ex-lightbox-legend-kicker">2 · Effort (droite)</span>
+                      <span className="ex-lightbox-legend-text">{exercise.phase2Label}</span>
+                    </button>
+                  </>
+                )}
               </div>
 
-              {!externalControlled && (
+              {!externalControlled && !hasVideo && (
                 <div className="ex-media-controls">
                   <div className="segmented" role="group" aria-label="Phase du mouvement">
                     <button
