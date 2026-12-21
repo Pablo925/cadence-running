@@ -76,14 +76,19 @@ export function isStrengthEvent(event: CalendarEvent): boolean {
   ) {
     return false;
   }
-  if (event.type === 'WeightTraining') {
+  if (event.type === 'WeightTraining' || event.type === 'Strength') {
     return true;
+  }
+  if (isRunType(event.type)) {
+    return false;
   }
   if (event.category !== 'WORKOUT') {
     return false;
   }
-  const hay = `${event.name} ${event.description ?? ''}`.toLowerCase();
-  return hay.includes('renfo') || hay.includes('ppg') || hay.includes('hsr');
+  const nameNorm = event.name
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '');
+  return /\b(renfo\w*|ppg|hsr|musculation|gainage|strength)\b/i.test(nameNorm);
 }
 
 export function isPlannedRunEvent(event: CalendarEvent): boolean {

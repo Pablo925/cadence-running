@@ -1,4 +1,4 @@
-import type { Activity, CalendarEvent } from '../types/training';
+import type { Activity, CalendarEvent, WorkoutStep } from '../types/training';
 import {
   isRunType,
   isStrengthActivity,
@@ -84,11 +84,129 @@ export const TRAINING_LEGEND_KINDS: SessionKind[] = [
   'race',
 ];
 
+const LONG_RUN_FALLBACK_METERS = 11000;
+const LONG_RUN_FALLBACK_SECS = 4200;
+
 function normalizeText(value: string): string {
   return value
     .toLowerCase()
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '');
+}
+
+function isExplicitLongRunTitle(nameNorm: string): boolean {
+  return (
+    nameNorm.includes('sortie longue') ||
+    nameNorm.includes('sortie moyenne') ||
+    nameNorm.includes('sortie douce') ||
+    nameNorm.includes('long run') ||
+    nameNorm.includes('sortie endurance')
+  );
+}
+
+function isQualityRunTitle(nameNorm: string): boolean {
+  return (
+    nameNorm.includes('tempo') ||
+    nameNorm.includes('seuil') ||
+    nameNorm.includes('threshold') ||
+    nameNorm.includes('fractionn') ||
+    nameNorm.includes('interval') ||
+    nameNorm.includes('vma') ||
+    nameNorm.includes('vo2') ||
+    /\bcotes?\b/.test(nameNorm) ||
+    /\bhills?\b/.test(nameNorm) ||
+    nameNorm.includes('allure semi') ||
+    nameNorm.includes('allure marathon') ||
+    nameNorm.includes('allure 10') ||
+    nameNorm.includes('allure 5') ||
+    nameNorm.includes('allure course') ||
+    nameNorm.includes('allure spe') ||
+    /\bas(?:5|10|21|42)\b/.test(nameNorm) ||
+    nameNorm.includes('race pace') ||
+    nameNorm.includes('test allure') ||
+    nameNorm.includes('test vma') ||
+    nameNorm.includes('test chrono') ||
+    nameNorm.includes('specifique') ||
+    nameNorm.includes('specific') ||
+    nameNorm.includes('fartlek') ||
+    nameNorm.includes('progressif') ||
+    nameNorm.includes('progression') ||
+    nameNorm.includes('pyramide') ||
+    nameNorm.includes('pyramid') ||
+    nameNorm.includes('neuromusculaire') ||
+    nameNorm.includes('vitesse') ||
+    nameNorm.includes('speed') ||
+    nameNorm.includes('lactate') ||
+    /\b(piste|track)\b/.test(nameNorm) ||
+    /\b\d+\s*x\s*\d/.test(nameNorm)
+  );
+}
+
+function isExplicitEasyRunTitle(nameNorm: string): boolean {
+  return (
+    nameNorm.includes('footing') ||
+    nameNorm.includes('recup') ||
+    nameNorm.includes('recovery') ||
+    nameNorm.includes('deblocage') ||
+    /\beasy\b/.test(nameNorm) ||
+    nameNorm.includes('endurance z2') ||
+    nameNorm.includes('endurance fondamentale')
+  );
+}
+
+function sumActiveStepVolume(steps: WorkoutStep[]): {
+  durationSecs: number;
+  distanceMeters: number;
+} {
+  let durationSecs = 0;
+  let distanceMeters = 0;
+  for (const step of steps) {
+    if (
+      step.warmup ||
+      step.cooldown ||
+      step.intensity === 'warmup' ||
+      step.intensity === 'cooldown' ||
+      step.intensity === 'rest' ||
+      step.intensity === 'recovery'
+    ) {
+      continue;
+    }
+    if (Array.isArray(step.steps) && step.steps.length > 0) {
+      const sub = sumActiveStepVolume(step.steps);
+      const reps = step.reps ?? 1;
+      durationSecs += sub.durationSecs * reps;
+      distanceMeters += sub.distanceMeters * reps;
+    } else {
+      durationSecs += step.duration ?? 0;
+      distanceMeters += step.distance ?? 0;
+    }
+  }
+  return { durationSecs, distanceMeters };
+}
+
+function hasRepeatedActiveBlock(steps: WorkoutStep[]): boolean {
+  for (const step of steps) {
+    if (!Array.isArray(step.steps) || step.steps.length === 0) continue;
+    const reps = step.reps ?? 1;
+    if (reps >= 2) {
+      const inner = sumActiveStepVolume(step.steps);
+      if (inner.durationSecs * reps >= 360 || inner.distanceMeters * reps >= 1500) {
+        return true;
+      }
+    }
+    if (hasRepeatedActiveBlock(step.steps)) {
+      return true;
+    }
+  }
+  return false;
+}
+
+function hasStructuredQualityWorkout(event: CalendarEvent): boolean {
+  const steps = event.workout_doc?.steps;
+  if (Array.isArray(steps) && hasRepeatedActiveBlock(steps)) {
+    return true;
+  }
+  return event.icu_intensity != null && event.icu_intensity >= 82;
 }
 
 export function classifyCalendarEvent(event: CalendarEvent): SessionKind {
@@ -107,31 +225,28 @@ export function classifyCalendarEvent(event: CalendarEvent): SessionKind {
 
   const nameNorm = normalizeText(event.name);
   const distMeters = estimateEventDistanceMeters(event);
+  const durationSecs = event.moving_time ?? event.workout_doc?.duration ?? 0;
 
   // Check long runs BEFORE quality keywords so "Sortie Longue Progressif Doux Sous-Seuil" stays 'long'
-  if (
-    nameNorm.includes('sortie longue') ||
-    nameNorm.includes('sortie moyenne') ||
-    nameNorm.includes('sortie douce') ||
-    nameNorm.includes('long run') ||
-    distMeters >= 10000
-  ) {
+  if (isExplicitLongRunTitle(nameNorm)) {
     return 'long';
   }
 
-  if (
-    nameNorm.includes('tempo') ||
-    nameNorm.includes('seuil') ||
-    nameNorm.includes('fractionn') ||
-    nameNorm.includes('vma') ||
-    nameNorm.includes('cote') ||
-    nameNorm.includes('allure semi') ||
-    nameNorm.includes('test allure') ||
-    nameNorm.includes('specifique') ||
-    nameNorm.includes('fartlek') ||
-    /\b[2-9]x\d/.test(nameNorm)
-  ) {
+  // Quality keywords take priority over distance so Tempo/Seuil >= 10 km stays 'quality'
+  if (isQualityRunTitle(nameNorm)) {
     return 'quality';
+  }
+
+  const isExplicitEasy = isExplicitEasyRunTitle(nameNorm);
+  if (!isExplicitEasy && hasStructuredQualityWorkout(event)) {
+    return 'quality';
+  }
+
+  if (
+    !isExplicitEasy &&
+    (distMeters >= LONG_RUN_FALLBACK_METERS || durationSecs >= LONG_RUN_FALLBACK_SECS)
+  ) {
+    return 'long';
   }
 
   return 'easy';
@@ -143,17 +258,19 @@ export function classifyActivity(activity: Activity): SessionKind {
   }
   if (isRunType(activity.type)) {
     const nameNorm = normalizeText(activity.name);
-    if (nameNorm.includes('sortie longue') || (activity.distance ?? 0) >= 10000) {
+    if (isExplicitLongRunTitle(nameNorm)) {
       return 'long';
     }
-    if (
-      nameNorm.includes('tempo') ||
-      nameNorm.includes('seuil') ||
-      nameNorm.includes('fractionn') ||
-      nameNorm.includes('vma') ||
-      nameNorm.includes('test')
-    ) {
+    if (isQualityRunTitle(nameNorm)) {
       return 'quality';
+    }
+    const isExplicitEasy = isExplicitEasyRunTitle(nameNorm);
+    if (
+      !isExplicitEasy &&
+      ((activity.distance ?? 0) >= LONG_RUN_FALLBACK_METERS ||
+        (activity.moving_time ?? 0) >= LONG_RUN_FALLBACK_SECS)
+    ) {
+      return 'long';
     }
     return 'easy';
   }

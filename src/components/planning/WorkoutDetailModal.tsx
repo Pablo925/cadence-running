@@ -31,7 +31,7 @@ import {
   parseWorkoutSegments,
 } from '../../utils/workoutParser';
 import { MUSCLE_GROUP_META, STRENGTH_EXERCISE_MAP } from '../../data/strengthLibrary';
-import type { EventCompletion } from '../../utils/sessionMatching';
+import { isStrengthEvent, type EventCompletion } from '../../utils/sessionMatching';
 import {
   hasStructuredContent,
   StructuredDescription,
@@ -71,18 +71,6 @@ function formatTargetLabel(target?: string | null): string {
   return target;
 }
 
-function formatStrengthFlag(event: CalendarEvent): boolean {
-  if (event.type === 'WeightTraining') return true;
-  if (event.category !== 'WORKOUT') return false;
-  const hay = `${event.name} ${event.description ?? ''}`.toLowerCase();
-  return (
-    hay.includes('renfo') ||
-    hay.includes('ppg') ||
-    hay.includes('hsr') ||
-    hay.includes('muscu')
-  );
-}
-
 export function WorkoutDetailModal({
   event,
   matchingActivity = null,
@@ -110,7 +98,7 @@ export function WorkoutDetailModal({
   const isRace = event.category === 'RACE_A' || event.category === 'RACE_B';
   const isHoliday = event.category === 'HOLIDAY';
   const isNote = event.category === 'NOTE';
-  const isStrength = !isRace && !isHoliday && !isNote && formatStrengthFlag(event);
+  const isStrength = !isRace && !isHoliday && !isNote && isStrengthEvent(event);
   const isRun = !isRace && !isHoliday && !isNote && !isStrength;
 
   const isSyntheticCompletedOnly =
