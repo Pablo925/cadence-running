@@ -405,7 +405,6 @@ export function OverviewView({
       plannedCount: number;
       completedCount: number;
       completionPct: number;
-      hasRaceInWeek: boolean;
       days: Array<{
         dateIso: string;
         isToday: boolean;
@@ -424,7 +423,6 @@ export function OverviewView({
       const wEnd = addDaysIso(wStart, 6);
       let plannedCount = 0;
       let completedCount = 0;
-      let hasRaceInWeek = false;
       let actualKmMeters = 0;
       let plannedKmMeters = 0;
 
@@ -477,7 +475,6 @@ export function OverviewView({
 
         for (const ev of dayEvents) {
           const kind = classifyCalendarEvent(ev);
-          if (kind === 'race') hasRaceInWeek = true;
           const comp = completionIndex.completionByEventId.get(String(ev.id));
           const isDone = isStrengthNoteEvent(ev) ? true : Boolean(comp?.isCompleted);
           if (isPlannedWorkoutEvent(ev)) {
@@ -520,7 +517,6 @@ export function OverviewView({
         plannedCount,
         completedCount,
         completionPct,
-        hasRaceInWeek,
         days,
       });
 
@@ -645,13 +641,10 @@ export function OverviewView({
   const totalTodayCards =
     todayPlanned.length + todayBonusActivities.length + todayBonusStrength.length;
 
-  const ringRadius = 10;
+  const ringRadius = 7.5;
   const ringCircumference = 2 * Math.PI * ringRadius;
   const displayedCompletionPct = displayedWeek?.completionPct ?? 0;
   const ringOffset = ringCircumference * (1 - displayedCompletionPct / 100);
-  const stripLegendKinds: SessionKind[] = displayedWeek?.hasRaceInWeek
-    ? ['easy', 'quality', 'long', 'strength', 'race']
-    : ['easy', 'quality', 'long', 'strength'];
 
   return (
     <div className="view-stack">
@@ -660,32 +653,32 @@ export function OverviewView({
         <div className="overview-week-head">
           <div className="overview-week-ring-wrap">
             <svg
-              width="26"
-              height="26"
-              viewBox="0 0 26 26"
+              width="20"
+              height="20"
+              viewBox="0 0 20 20"
               className="overview-week-ring"
               aria-hidden="true"
             >
               <circle
-                cx="13"
-                cy="13"
+                cx="10"
+                cy="10"
                 r={ringRadius}
                 fill="none"
                 stroke="var(--border-strong)"
-                strokeWidth="3"
+                strokeWidth="2.5"
               />
               {displayedCompletionPct > 0 && (
                 <circle
-                  cx="13"
-                  cy="13"
+                  cx="10"
+                  cy="10"
                   r={ringRadius}
                   fill="none"
                   stroke="var(--session-easy)"
-                  strokeWidth="3"
+                  strokeWidth="2.5"
                   strokeLinecap="round"
                   strokeDasharray={ringCircumference}
                   strokeDashoffset={ringOffset}
-                  transform="rotate(-90 13 13)"
+                  transform="rotate(-90 10 10)"
                 />
               )}
             </svg>
@@ -713,6 +706,20 @@ export function OverviewView({
               </button>
             )}
 
+            {displayedWeek && (
+              <span className="overview-week-km mono">
+                {displayedWeek.plannedKmMeters > 0 ? (
+                  <>
+                    <strong>{(displayedWeek.actualKmMeters / 1000).toFixed(1).replace('.', ',')}</strong>
+                    {' / '}
+                    {formatDistanceKm(displayedWeek.plannedKmMeters, 1)}
+                  </>
+                ) : (
+                  <strong>{formatDistanceKm(displayedWeek.actualKmMeters, 1)}</strong>
+                )}
+              </span>
+            )}
+
             <div className="overview-week-nav-group" role="group" aria-label="Changer de semaine">
               <button
                 type="button"
@@ -721,7 +728,7 @@ export function OverviewView({
                 onClick={() => scrollToWeekIdx(safeWeekIdx - 1)}
                 aria-label="Semaine précédente"
               >
-                <ChevronLeft size={15} aria-hidden="true" />
+                <ChevronLeft size={14} aria-hidden="true" />
               </button>
               <button
                 type="button"
@@ -730,26 +737,9 @@ export function OverviewView({
                 onClick={() => scrollToWeekIdx(safeWeekIdx + 1)}
                 aria-label="Semaine suivante"
               >
-                <ChevronRight size={15} aria-hidden="true" />
+                <ChevronRight size={14} aria-hidden="true" />
               </button>
             </div>
-
-            {displayedWeek && (
-              <span className="overview-week-km mono">
-                <strong>{formatDistanceKm(displayedWeek.actualKmMeters, 1)}</strong>
-                {displayedWeek.plannedKmMeters > 0
-                  ? ` / ${formatDistanceKm(displayedWeek.plannedKmMeters, 1)}`
-                  : ''}
-              </span>
-            )}
-            <button
-              type="button"
-              className="overview-week-plan-link"
-              onClick={() => onNavigateTab('planning')}
-            >
-              Planning
-              <ArrowRight size={13} aria-hidden="true" />
-            </button>
           </div>
         </div>
 
@@ -925,19 +915,6 @@ export function OverviewView({
             )}
           </div>
         )}
-
-        <div className="session-legend-row" aria-label="Légende des couleurs de séance">
-          {stripLegendKinds.map((kind) => (
-            <span key={kind} className="session-legend-item">
-              <span
-                className="session-legend-dot"
-                style={{ background: SESSION_KIND_META[kind].colorVar }}
-                aria-hidden="true"
-              />
-              {SESSION_KIND_META[kind].shortLabel}
-            </span>
-          ))}
-        </div>
       </section>
 
       {/* 1. Compact Goal Strip */}
