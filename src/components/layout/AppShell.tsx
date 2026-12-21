@@ -182,9 +182,6 @@ export function AppShell({ activeTab, onSelectTab, onOpenSettings, children }: A
           </div>
           <div className="brand-text">
             <span className="brand-title">Cadence</span>
-            <span className="brand-subtitle mono">
-              {countdownLabel} · Semi Paris
-            </span>
           </div>
         </div>
 
