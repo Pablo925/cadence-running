@@ -984,3 +984,64 @@
   border-top: 1px solid var(--border);
 }
 
+/* Inline close confirmation banner in GuidedWorkoutModal */
+.guided-confirm-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 16px;
+  background: var(--status-warn-soft);
+  border-bottom: 1px solid color-mix(in srgb, var(--status-warn) 40%, var(--border));
+  font-size: 0.84rem;
+}
+
+.guided-confirm-msg {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.guided-confirm-msg svg {
+  color: var(--status-warn);
+  flex-shrink: 0;
+}
+
+.guided-confirm-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.guided-pref-toggles {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.guided-pref-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 32px;
+  padding: 4px 9px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text-secondary);
+  font-size: 0.74rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.14s ease;
+}
+
+.guided-pref-btn.is-active {
+  background: var(--accent-soft);
+  border-color: color-mix(in srgb, var(--accent) 45%, var(--border));
+  color: var(--accent-text);
+}
+

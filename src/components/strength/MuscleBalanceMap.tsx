@@ -23,10 +23,10 @@ export interface MuscleBalanceMapProps {
 }
 
 const WEEKLY_TARGETS: Record<StrengthMuscleGroup, number> = {
-  achilles_calves: 3,
-  hip_itb: 3,
+  achilles_calves: 2,
+  hip_itb: 2,
   glutes_hamstrings: 2,
-  quads_knee: 2,
+  quads_knee: 1,
   core_pelvis: 2,
 };
 

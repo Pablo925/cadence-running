@@ -226,9 +226,9 @@ export interface CompletedStrengthLog {
 
 export interface CheckinPayload {
   dateIso: string;
-  achillesPain: number;
-  itbPain: number;
-  morningStiffness: MorningStiffness;
+  achillesPain: number | null;
+  itbPain: number | null;
+  morningStiffness: MorningStiffness | null;
   fatigue: number | null;
   soreness: number | null;
   mood: number | null;
@@ -264,6 +264,10 @@ export interface TrainingContextValue {
   lastSyncedAt: string | null;
   syncError: string | null;
   hasPendingLocalChanges: boolean;
+  pendingLocalCount: number;
+  lastFlushMessage: string | null;
+  clearSyncError: () => void;
+  clearFlushMessage: () => void;
   theme: ThemeMode;
   toggleTheme: () => void;
   connectApiKey: (apiKey: string) => Promise<{ ok: boolean; error?: string }>;

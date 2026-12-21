@@ -1,6 +1,8 @@
 import type { ReactNode } from 'react';
 import {
+  AlertTriangle,
   CalendarDays,
+  CheckCircle2,
   Dumbbell,
   HeartPulse,
   Home,
@@ -9,6 +11,7 @@ import {
   Settings,
   Sun,
   TrendingUp,
+  X,
 } from 'lucide-react';
 import { BrandMark } from './BrandMark';
 import { useTraining } from '../../context/TrainingContext';
@@ -38,8 +41,21 @@ const NAV_ITEMS: NavItem[] = [
 ];
 
 export function AppShell({ activeTab, onSelectTab, onOpenSettings, children }: AppShellProps) {
-  const { events, syncMode, isSyncing, hasPendingLocalChanges, theme, toggleTheme, refreshData } =
-    useTraining();
+  const {
+    athlete,
+    events,
+    syncMode,
+    isSyncing,
+    syncError,
+    hasPendingLocalChanges,
+    pendingLocalCount,
+    lastFlushMessage,
+    clearSyncError,
+    clearFlushMessage,
+    theme,
+    toggleTheme,
+    refreshData,
+  } = useTraining();
 
   const todayIso = toLocalDateIso();
   const raceEvent =
@@ -50,6 +66,18 @@ export function AppShell({ activeTab, onSelectTab, onOpenSettings, children }: A
 
   const countdownLabel =
     daysToRace > 0 ? `J-${daysToRace}` : daysToRace === 0 ? 'Jour J' : `J+${Math.abs(daysToRace)}`;
+
+  const firstName = athlete?.name?.trim().split(/\s+/)[0];
+  const cityLabel = athlete?.city?.trim();
+  const brandSubtitle =
+    firstName && cityLabel
+      ? `Prépa ${firstName} · ${cityLabel}`
+      : firstName
+        ? `Prépa ${firstName}`
+        : 'Tableau de bord running';
+
+  const isAuthError =
+    Boolean(syncError) && /401|403|clé api|non autoris/i.test(syncError ?? '');
 
   return (
     <div className="app-shell">
@@ -62,7 +90,7 @@ export function AppShell({ activeTab, onSelectTab, onOpenSettings, children }: A
             </div>
             <div className="brand-text">
               <span className="brand-title">Cadence</span>
-              <span className="brand-subtitle">Prépa Pablo · Paris</span>
+              <span className="brand-subtitle">{brandSubtitle}</span>
             </div>
           </div>
 
@@ -70,7 +98,7 @@ export function AppShell({ activeTab, onSelectTab, onOpenSettings, children }: A
             <span className="sidebar-race-label">Objectif principal</span>
             <span className="sidebar-race-days mono">{countdownLabel}</span>
             <span className="sidebar-race-name">
-              {raceEvent?.name ?? 'HOKA Semi-Marathon de Paris 2027'}
+              {raceEvent?.name ?? 'Objectif Semi-Marathon'}
             </span>
           </div>
 
@@ -164,14 +192,20 @@ export function AppShell({ activeTab, onSelectTab, onOpenSettings, children }: A
           <button
             type="button"
             className="badge"
-            onClick={onOpenSettings}
+            onClick={syncMode === 'live' ? () => void refreshData() : onOpenSettings}
+            disabled={isSyncing}
             style={{
               background: syncMode === 'live' ? 'var(--status-ok-soft)' : 'var(--surface-2)',
               color: syncMode === 'live' ? 'var(--status-ok)' : 'var(--text-secondary)',
               borderColor: 'var(--border)',
               minHeight: 34,
+              cursor: isSyncing ? 'default' : 'pointer',
             }}
-            aria-label="Statut de synchronisation et paramètres"
+            aria-label={
+              syncMode === 'live'
+                ? 'Synchroniser maintenant avec Intervals.icu'
+                : 'Mode aperçu — ouvrir les réglages de connexion'
+            }
           >
             <span
               style={{
@@ -182,6 +216,7 @@ export function AppShell({ activeTab, onSelectTab, onOpenSettings, children }: A
               }}
             />
             <span>{syncMode === 'live' ? 'Live' : 'Aperçu'}</span>
+            <RefreshCw size={12} className={isSyncing ? 'spin-icon' : ''} aria-hidden="true" />
           </button>
 
           <button
@@ -205,7 +240,88 @@ export function AppShell({ activeTab, onSelectTab, onOpenSettings, children }: A
       </header>
 
       {/* Main Content */}
-      <main className="app-main">{children}</main>
+      <main className="app-main">
+        {syncError ? (
+          <div className="app-sync-banner is-alert" role="alert">
+            <div className="app-sync-banner-msg">
+              <AlertTriangle size={16} aria-hidden="true" />
+              <span>
+                {syncError}
+                {pendingLocalCount > 0 ? ` (${pendingLocalCount} en attente)` : ''}
+              </span>
+            </div>
+            <div className="app-sync-banner-actions">
+              {syncMode === 'live' && !isAuthError ? (
+                <button
+                  type="button"
+                  className="btn btn-secondary btn-sm"
+                  disabled={isSyncing}
+                  onClick={() => void refreshData()}
+                >
+                  Réessayer
+                </button>
+              ) : (
+                <button type="button" className="btn btn-secondary btn-sm" onClick={onOpenSettings}>
+                  Réglages
+                </button>
+              )}
+              <button
+                type="button"
+                className="app-sync-banner-close"
+                aria-label="Fermer l'alerte de synchronisation"
+                onClick={clearSyncError}
+              >
+                <X size={15} />
+              </button>
+            </div>
+          </div>
+        ) : pendingLocalCount > 0 ? (
+          <div className="app-sync-banner is-warn" role="status">
+            <div className="app-sync-banner-msg">
+              <AlertTriangle size={16} aria-hidden="true" />
+              <span>
+                {pendingLocalCount} modification{pendingLocalCount > 1 ? 's' : ''} locale
+                {pendingLocalCount > 1 ? 's' : ''} en attente de synchronisation
+              </span>
+            </div>
+            <div className="app-sync-banner-actions">
+              {syncMode === 'live' ? (
+                <button
+                  type="button"
+                  className="btn btn-secondary btn-sm"
+                  disabled={isSyncing}
+                  onClick={() => void refreshData()}
+                >
+                  {isSyncing ? 'Envoi…' : 'Synchroniser'}
+                </button>
+              ) : (
+                <button type="button" className="btn btn-secondary btn-sm" onClick={onOpenSettings}>
+                  Connecter
+                </button>
+              )}
+            </div>
+          </div>
+        ) : lastFlushMessage ? (
+          <div className="app-sync-banner is-ok" role="status">
+            <div className="app-sync-banner-msg">
+              <CheckCircle2 size={16} aria-hidden="true" />
+              <span>{lastFlushMessage}</span>
+            </div>
+            <div className="app-sync-banner-actions">
+              <button
+                type="button"
+                className="app-sync-banner-close"
+                aria-label="Fermer la confirmation"
+                onClick={clearFlushMessage}
+              >
+                <X size={15} />
+              </button>
+            </div>
+          </div>
+        ) : null}
+
+        {children}
+      </main>
 
       {/* Mobile Bottom Tab Bar */}
       <nav className="mobile-bottombar" aria-label="Navigation mobile">

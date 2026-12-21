@@ -13,6 +13,7 @@ import {
   X,
 } from 'lucide-react';
 import { useTraining } from '../../context/TrainingContext';
+import { useModalBackClose } from '../../utils/useModalBackClose';
 import '../../styles/health.css';
 
 export interface SettingsModalProps {
@@ -55,6 +56,8 @@ function SettingsModalContent({ onClose }: { onClose: () => void }) {
   const [isConnecting, setIsConnecting] = useState<boolean>(false);
   const [localError, setLocalError] = useState<string | null>(null);
   const [localSuccess, setLocalSuccess] = useState<string | null>(null);
+
+  useModalBackClose(true, onClose);
 
   useEffect(() => {
     const handleKeyDown = (ev: KeyboardEvent): void => {
@@ -106,8 +109,8 @@ function SettingsModalContent({ onClose }: { onClose: () => void }) {
     disconnectApiKey();
   };
 
-  const displayName = athlete?.name ?? 'Pablo Balian';
-  const displayId = athlete?.id ?? 'i846591';
+  const displayName = athlete?.name ?? 'Athlète';
+  const displayId = athlete?.id ?? '—';
 
   return (
     <div

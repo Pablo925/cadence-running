@@ -1,4 +1,4 @@
-import { useMemo, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import {
   Activity as ActivityIcon,
   AlertTriangle,
@@ -26,6 +26,11 @@ import { formatDateFr, formatSleepHours, toLocalDateIso } from '../utils/formatt
 import { isStrengthNoteEvent } from '../utils/sessionMatching';
 import { StructuredDescription } from '../components/common/StructuredDescription';
 import '../styles/health.css';
+
+export interface HealthCoachViewProps {
+  initialAnchor?: string | null;
+  onClearAnchor?: () => void;
+}
 
 // SVG Geometry Constants
 const SLEEP_SVG_W = 600;
@@ -64,13 +69,21 @@ function tendonY(score: number): number {
 }
 
 interface PainStatusInfo {
-  tier: 'ok' | 'warn' | 'alert';
+  tier: 'ok' | 'warn' | 'alert' | 'unset';
   label: string;
   badgeClass: string;
   color: string;
 }
 
-function getPainStatus(score: number): PainStatusInfo {
+function getPainStatus(score: number | null): PainStatusInfo {
+  if (score === null) {
+    return {
+      tier: 'unset',
+      label: 'Non évalué',
+      badgeClass: 'badge',
+      color: 'var(--border-strong)',
+    };
+  }
   if (score < 2) {
     return {
       tier: 'ok',
@@ -215,7 +228,7 @@ interface JournalFeedItem {
   sleepSecs?: number | null;
 }
 
-export function HealthCoachView() {
+export function HealthCoachView({ initialAnchor, onClearAnchor }: HealthCoachViewProps = {}) {
   const {
     athlete,
     wellness,
@@ -229,11 +242,23 @@ export function HealthCoachView() {
 
   const todayIso = useMemo(() => toLocalDateIso(), []);
 
-  // Check-in form state
+  useEffect(() => {
+    if (initialAnchor === 'trends') {
+      const target = document.getElementById('health-trends');
+      if (target) {
+        window.setTimeout(() => {
+          target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }, 60);
+      }
+      onClearAnchor?.();
+    }
+  }, [initialAnchor, onClearAnchor]);
+
+  // Check-in form state (starts unset on blank dates)
   const [selectedDate, setSelectedDate] = useState<string>(todayIso);
-  const [achillesPain, setAchillesPain] = useState<number>(0);
-  const [itbPain, setItbPain] = useState<number>(0);
-  const [morningStiffness, setMorningStiffness] = useState<MorningStiffness>('ok');
+  const [achillesPain, setAchillesPain] = useState<number | null>(null);
+  const [itbPain, setItbPain] = useState<number | null>(null);
+  const [morningStiffness, setMorningStiffness] = useState<MorningStiffness | null>(null);
   const [fatigue, setFatigue] = useState<number | null>(null);
   const [soreness, setSoreness] = useState<number | null>(null);
   const [mood, setMood] = useState<number | null>(null);
@@ -278,9 +303,9 @@ export function HealthCoachView() {
   if (hydrationKey !== prevHydrationKey) {
     setPrevHydrationKey(hydrationKey);
     const meta = parseCoachComments(matchedEntry?.comments);
-    setAchillesPain(meta.achillesPain ?? 0);
-    setItbPain(meta.itbPain ?? 0);
-    setMorningStiffness(meta.morningStiffness ?? 'ok');
+    setAchillesPain(meta.achillesPain);
+    setItbPain(meta.itbPain);
+    setMorningStiffness(meta.morningStiffness);
     setFreeNotes(meta.freeNotes ?? '');
     setFatigue(matchedEntry?.fatigue ?? null);
     setSoreness(matchedEntry?.soreness ?? null);
@@ -295,8 +320,34 @@ export function HealthCoachView() {
     setCheckinFeedback(null);
   };
 
+  const handleQuickAllClear = (): void => {
+    setAchillesPain(0);
+    setItbPain(0);
+    setMorningStiffness('ok');
+    setCheckinFeedback(null);
+  };
+
   const handleCheckinSubmit = async (e: FormEvent): Promise<void> => {
     e.preventDefault();
+    const hasAnyInput =
+      achillesPain !== null ||
+      itbPain !== null ||
+      morningStiffness !== null ||
+      fatigue !== null ||
+      soreness !== null ||
+      mood !== null ||
+      stress !== null ||
+      sleepQuality !== null ||
+      freeNotes.trim().length > 0;
+
+    if (!hasAnyInput) {
+      setCheckinFeedback({
+        tone: 'warn',
+        message: "Renseigne au moins un indicateur ou une note avant d'enregistrer.",
+      });
+      return;
+    }
+
     setIsSubmittingCheckin(true);
     setCheckinFeedback(null);
     try {
@@ -837,17 +888,29 @@ export function HealthCoachView() {
               </div>
             </div>
 
-            {/* 2 Tactile Pain Sliders 0–10 */}
+            {/* Quick 1-tap All-Clear + Tactile Pain Pips (0–10) */}
             <div className="pain-sliders-stack">
-              {/* Achilles Slider */}
+              <div className="checkin-quick-row">
+                <span style={{ fontSize: '0.78rem', color: 'var(--text-secondary)' }}>
+                  Évaluation tendon &amp; genou (optionnelle si note libre)
+                </span>
+                <button
+                  type="button"
+                  className="btn btn-secondary btn-sm checkin-all-clear-btn"
+                  onClick={handleQuickAllClear}
+                >
+                  <CheckCircle2 size={14} aria-hidden="true" />
+                  Tout RAS (0/10 · Matin OK)
+                </button>
+              </div>
+
+              {/* Achilles Pips */}
               <div className={`pain-slider-card is-${achillesStatus.tier}`}>
                 <div className="pain-slider-top">
                   <div>
-                    <label htmlFor="slider-achilles" className="pain-slider-title">
-                      Tendon d&apos;Achille droit
-                    </label>
+                    <span className="pain-slider-title">Tendon d&apos;Achille droit</span>
                     <p className="pain-slider-sub">
-                      Gêne ressentie à la marche, au réveil ou pendant le footing
+                      Gêne à la marche, au réveil ou pendant le footing (re-cliquer pour effacer)
                     </p>
                   </div>
                   <div className="pain-slider-readout">
@@ -855,41 +918,26 @@ export function HealthCoachView() {
                       {achillesStatus.label}
                     </span>
                     <span className={`pain-score-value is-${achillesStatus.tier}`}>
-                      {achillesPain}/10
+                      {achillesPain !== null ? `${achillesPain}/10` : '—'}
                     </span>
                   </div>
                 </div>
 
-                <div className="pain-range-wrap">
-                  <input
-                    id="slider-achilles"
-                    type="range"
-                    min={0}
-                    max={10}
-                    step={1}
-                    value={Math.round(achillesPain)}
-                    onChange={(e) => setAchillesPain(Number(e.target.value))}
-                    className="pain-range-input"
-                    aria-valuetext={`${achillesPain} sur 10 — ${achillesStatus.label}`}
-                    style={{
-                      ['--slider-color' as string]: achillesStatus.color,
-                      background: `linear-gradient(to right, ${achillesStatus.color} ${
-                        achillesPain * 10
-                      }%, var(--border) ${achillesPain * 10}%)`,
-                    }}
-                  />
-                </div>
-
-                <div className="pain-scale-pips" role="group" aria-label="Sélection rapide Achille">
+                <div className="pain-scale-pips" role="group" aria-label="Score douleur Achille 0 à 10">
                   {PAIN_STEPS.map((step) => {
                     const stepTier = getPainStatus(step).tier;
-                    const active = Math.round(achillesPain) === step;
+                    const active = achillesPain !== null && Math.round(achillesPain) === step;
                     return (
                       <button
                         key={step}
                         type="button"
+                        aria-pressed={active}
                         className={`pain-pip-btn ${active ? `is-active is-${stepTier}` : ''}`}
-                        onClick={() => setAchillesPain(step)}
+                        onClick={() =>
+                          setAchillesPain((prev) =>
+                            prev !== null && Math.round(prev) === step ? null : step
+                          )
+                        }
                       >
                         {step}
                       </button>
@@ -898,13 +946,11 @@ export function HealthCoachView() {
                 </div>
               </div>
 
-              {/* ITB / TFL Slider */}
+              {/* ITB / TFL Pips */}
               <div className={`pain-slider-card is-${itbStatus.tier}`}>
                 <div className="pain-slider-top">
                   <div>
-                    <label htmlFor="slider-itb" className="pain-slider-title">
-                      Essuie-glace / Genou TFL droit
-                    </label>
+                    <span className="pain-slider-title">Essuie-glace / Genou TFL droit</span>
                     <p className="pain-slider-sub">
                       Sensibilité face externe du genou / bandelette ilio-tibiale
                     </p>
@@ -912,45 +958,30 @@ export function HealthCoachView() {
                   <div className="pain-slider-readout">
                     <span className={`badge ${itbStatus.badgeClass}`}>{itbStatus.label}</span>
                     <span className={`pain-score-value is-${itbStatus.tier}`}>
-                      {itbPain}/10
+                      {itbPain !== null ? `${itbPain}/10` : '—'}
                     </span>
                   </div>
-                </div>
-
-                <div className="pain-range-wrap">
-                  <input
-                    id="slider-itb"
-                    type="range"
-                    min={0}
-                    max={10}
-                    step={1}
-                    value={Math.round(itbPain)}
-                    onChange={(e) => setItbPain(Number(e.target.value))}
-                    className="pain-range-input"
-                    aria-valuetext={`${itbPain} sur 10 — ${itbStatus.label}`}
-                    style={{
-                      ['--slider-color' as string]: itbStatus.color,
-                      background: `linear-gradient(to right, ${itbStatus.color} ${
-                        itbPain * 10
-                      }%, var(--border) ${itbPain * 10}%)`,
-                    }}
-                  />
                 </div>
 
                 <div
                   className="pain-scale-pips"
                   role="group"
-                  aria-label="Sélection rapide Essuie-glace"
+                  aria-label="Score douleur Essuie-glace 0 à 10"
                 >
                   {PAIN_STEPS.map((step) => {
                     const stepTier = getPainStatus(step).tier;
-                    const active = Math.round(itbPain) === step;
+                    const active = itbPain !== null && Math.round(itbPain) === step;
                     return (
                       <button
                         key={step}
                         type="button"
+                        aria-pressed={active}
                         className={`pain-pip-btn ${active ? `is-active is-${stepTier}` : ''}`}
-                        onClick={() => setItbPain(step)}
+                        onClick={() =>
+                          setItbPain((prev) =>
+                            prev !== null && Math.round(prev) === step ? null : step
+                          )
+                        }
                       >
                         {step}
                       </button>
@@ -962,10 +993,20 @@ export function HealthCoachView() {
 
             {/* Morning Stiffness Segmented Control */}
             <div className="field-group">
-              <span className="field-label">Raideur matinale au réveil (premiers pas)</span>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+                <span className="field-label">Raideur matinale au réveil (premiers pas)</span>
+                <button
+                  type="button"
+                  className="wellness-metric-clear"
+                  disabled={morningStiffness === null}
+                  onClick={() => setMorningStiffness(null)}
+                >
+                  {morningStiffness === null ? 'Non renseigné' : 'Effacer (—)'}
+                </button>
+              </div>
               <div
                 className="stiffness-group"
-                role="radiogroup"
+                role="group"
                 aria-label="Raideur matinale au réveil"
               >
                 {(
@@ -980,10 +1021,11 @@ export function HealthCoachView() {
                     <button
                       key={opt.value}
                       type="button"
-                      role="radio"
-                      aria-checked={isActive}
+                      aria-pressed={isActive}
                       className={`stiffness-btn ${isActive ? `is-active is-${opt.value}` : ''}`}
-                      onClick={() => setMorningStiffness(opt.value)}
+                      onClick={() =>
+                        setMorningStiffness((prev) => (prev === opt.value ? null : opt.value))
+                      }
                     >
                       {opt.label}
                     </button>
@@ -1095,7 +1137,7 @@ export function HealthCoachView() {
         </section>
 
         {/* Tendances Santé (30 derniers jours) */}
-        <section className="trends-stack" aria-label="Tendances santé sur 30 jours">
+        <section id="health-trends" className="trends-stack" aria-label="Tendances santé sur 30 jours">
           {/* Biometrics: HRV, Resting HR & Sleep Score */}
           <article className="card health-chart-wrap" aria-label="Biométrie et récupération">
             <div className="biometrics-toolbar">

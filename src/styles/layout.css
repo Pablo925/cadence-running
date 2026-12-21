@@ -291,3 +291,84 @@
     padding: 28px 32px 44px;
   }
 }
+
+/* Global Conditional Sync Banner */
+.app-sync-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 14px;
+  padding: 10px 14px;
+  margin-bottom: 14px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border);
+  font-size: 0.85rem;
+  line-height: 1.35;
+}
+
+.app-sync-banner.is-alert {
+  background: var(--status-alert-soft);
+  border-color: color-mix(in srgb, var(--status-alert) 40%, var(--border));
+  color: var(--text);
+}
+
+.app-sync-banner.is-warn {
+  background: var(--status-warn-soft);
+  border-color: color-mix(in srgb, var(--status-warn) 40%, var(--border));
+  color: var(--text);
+}
+
+.app-sync-banner.is-ok {
+  background: var(--status-ok-soft);
+  border-color: color-mix(in srgb, var(--status-ok) 40%, var(--border));
+  color: var(--text);
+}
+
+.app-sync-banner-msg {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  flex: 1 1 200px;
+  font-weight: 600;
+}
+
+.app-sync-banner.is-alert .app-sync-banner-msg svg {
+  color: var(--status-alert);
+  flex-shrink: 0;
+}
+
+.app-sync-banner.is-warn .app-sync-banner-msg svg {
+  color: var(--status-warn);
+  flex-shrink: 0;
+}
+
+.app-sync-banner.is-ok .app-sync-banner-msg svg {
+  color: var(--status-ok);
+  flex-shrink: 0;
+}
+
+.app-sync-banner-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.app-sync-banner-close {
+  width: 32px;
+  height: 32px;
+  display: grid;
+  place-items: center;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text-secondary);
+  cursor: pointer;
+}
+
+.app-sync-banner-close:hover {
+  background: rgba(0, 0, 0, 0.06);
+  color: var(--text);
+}

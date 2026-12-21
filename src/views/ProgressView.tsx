@@ -7,6 +7,7 @@ import {
   Gauge,
   MessageSquareText,
   Mountain,
+  RefreshCw,
   Route,
   Search,
   X,
@@ -26,6 +27,7 @@ import { WeeklyVolumeChart } from '../components/charts/WeeklyVolumeChart';
 import { PaceCadenceChart } from '../components/charts/PaceCadenceChart';
 import { HrZonesChart } from '../components/charts/HrZonesChart';
 import { ActivityDetailModal } from '../components/progress/ActivityDetailModal';
+import { RacePaceSimulator } from '../components/progress/RacePaceSimulator';
 import '../styles/progress.css';
 
 type PeriodDays = 30 | 90 | 180;
@@ -110,7 +112,8 @@ function findMatchingPlannedEvent(
 }
 
 export function ProgressView() {
-  const { activities, events, wellness, runSettings, loading } = useTraining();
+  const { activities, events, wellness, runSettings, loading, isSyncing, refreshData } =
+    useTraining();
 
   const [days, setDays] = useState<PeriodDays>(90);
   const [sportFilter, setSportFilter] = useState<SportFilter>('run');
@@ -118,6 +121,14 @@ export function ProgressView() {
   const [feelFilter, setFeelFilter] = useState<FeelFilter>('all');
   const [rpeFilter, setRpeFilter] = useState<RpeFilter>('all');
   const [selectedActivityId, setSelectedActivityId] = useState<string | null>(null);
+
+  const mainRace = useMemo(
+    () =>
+      events.find((e) => e.category === 'RACE_A') ??
+      events.find((e) => /semi-marathon/i.test(e.name)) ??
+      null,
+    [events]
+  );
 
   const referenceDateIso = useMemo(() => {
     if (activities.length === 0) return toLocalDateIso();
@@ -277,8 +288,26 @@ export function ProgressView() {
 
   if (loading && activities.length === 0) {
     return (
-      <div className="view-stack">
-        <div className="card">Chargement des sorties et graphiques…</div>
+      <div className="view-stack" aria-busy="true" aria-label="Chargement des sorties et graphiques">
+        <div className="progress-kpi-grid">
+          {Array.from({ length: 5 }, (_, idx) => (
+            <div key={idx} className="kpi-card skeleton-card">
+              <div className="skeleton-block" style={{ width: '58%', height: 12 }} />
+              <div className="skeleton-block" style={{ width: '72%', height: 28, marginTop: 8 }} />
+              <div className="skeleton-block" style={{ width: '48%', height: 12, marginTop: 6 }} />
+            </div>
+          ))}
+        </div>
+        <div className="progress-charts-grid">
+          <div className="card skeleton-card">
+            <div className="skeleton-block" style={{ width: '42%', height: 14 }} />
+            <div className="skeleton-block" style={{ width: '100%', height: 180, marginTop: 12 }} />
+          </div>
+          <div className="card skeleton-card">
+            <div className="skeleton-block" style={{ width: '46%', height: 14 }} />
+            <div className="skeleton-block" style={{ width: '100%', height: 180, marginTop: 12 }} />
+          </div>
+        </div>
       </div>
     );
   }
@@ -441,6 +470,28 @@ export function ProgressView() {
         </article>
       </section>
 
+      {/* Race Pace, Splits & Cadence Simulator (F-4) */}
+      <section className="card" aria-label="Simulateur Semi-Marathon et cadence">
+        <div className="card-header">
+          <div>
+            <div className="card-kicker">Objectif &amp; Biomécanique</div>
+            <h2 className="card-title">
+              Simulateur Semi-Marathon &amp; Cadence
+            </h2>
+          </div>
+          {mainRace && (
+            <span className="badge badge-accent">
+              {mainRace.name.replace(/^HOKA\s+/i, '').replace(/\s*\([^)]*\)\s*/g, '').trim()}
+            </span>
+          )}
+        </div>
+        <RacePaceSimulator
+          activities={activities}
+          runSettings={runSettings}
+          raceEvent={mainRace}
+        />
+      </section>
+
       {/* Past Activities History */}
       <section className="card" aria-label="Historique des sorties passées">
         <div className="card-header">
@@ -531,18 +582,53 @@ export function ProgressView() {
         </div>
 
         {historyActivities.length === 0 ? (
-          <div className="progress-empty-state">
-            <ActivityIcon size={22} aria-hidden="true" />
-            <strong>Aucune sortie ne correspond aux filtres actifs</strong>
-            <span>
-              Élargis la période ou réinitialise la recherche pour afficher tes entraînements.
-            </span>
-            {hasSubFilters && (
-              <button type="button" className="btn btn-secondary btn-sm" onClick={resetSubFilters}>
-                Réinitialiser les filtres
+          activities.length === 0 ? (
+            <div className="progress-empty-state">
+              <ActivityIcon size={22} aria-hidden="true" />
+              <strong>Aucune sortie synchronisée pour le moment</strong>
+              <span>
+                Lance une synchronisation avec Intervals.icu pour importer ton historique et tes
+                courbes.
+              </span>
+              <button
+                type="button"
+                className="btn btn-secondary btn-sm"
+                disabled={isSyncing}
+                onClick={() => void refreshData()}
+              >
+                <RefreshCw size={14} className={isSyncing ? 'spin-icon' : ''} aria-hidden="true" />
+                {isSyncing ? 'Synchronisation…' : 'Synchroniser'}
               </button>
-            )}
-          </div>
+            </div>
+          ) : periodActivities.length === 0 && days < 180 ? (
+            <div className="progress-empty-state">
+              <ActivityIcon size={22} aria-hidden="true" />
+              <strong>Aucune sortie sur les {days} derniers jours</strong>
+              <span>
+                Élargis la fenêtre d&apos;analyse pour retrouver tes sorties plus anciennes.
+              </span>
+              <button
+                type="button"
+                className="btn btn-secondary btn-sm"
+                onClick={() => setDays(180)}
+              >
+                Afficher 6 mois
+              </button>
+            </div>
+          ) : (
+            <div className="progress-empty-state">
+              <ActivityIcon size={22} aria-hidden="true" />
+              <strong>Aucune sortie ne correspond aux filtres actifs</strong>
+              <span>
+                Élargis la période ou réinitialise la recherche pour afficher tes entraînements.
+              </span>
+              {hasSubFilters && (
+                <button type="button" className="btn btn-secondary btn-sm" onClick={resetSubFilters}>
+                  Réinitialiser les filtres
+                </button>
+              )}
+            </div>
+          )
         ) : (
           <>
             {/* Desktop Table (>= 760px) */}

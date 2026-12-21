@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
   Check,
@@ -9,6 +9,9 @@ import {
   Play,
   RotateCcw,
   Timer,
+  Vibrate,
+  Volume2,
+  VolumeX,
   X,
 } from 'lucide-react';
 import type {
@@ -18,6 +21,7 @@ import type {
 } from '../../types/training';
 import { useTraining } from '../../context/TrainingContext';
 import { toLocalDateIso } from '../../utils/formatters';
+import { useModalBackClose } from '../../utils/useModalBackClose';
 import { MUSCLE_GROUP_META, STRENGTH_EXERCISE_MAP } from '../../data/strengthLibrary';
 import { ExerciseIllustration } from './ExerciseIllustration';
 
@@ -36,6 +40,29 @@ interface MetronomeState {
   stage: MetronomeStage;
   secondsLeft: number;
   repCount: number;
+}
+
+const LS_AUTO_REST = 'cadence_guided_auto_rest';
+const LS_HAPTICS = 'cadence_guided_haptics';
+const LS_SOUND = 'cadence_guided_sound';
+
+function readBoolPref(key: string, fallback: boolean): boolean {
+  try {
+    const raw = window.localStorage.getItem(key);
+    if (raw === 'true') return true;
+    if (raw === 'false') return false;
+  } catch {
+    // Ignore storage errors
+  }
+  return fallback;
+}
+
+function writeBoolPref(key: string, value: boolean): void {
+  try {
+    window.localStorage.setItem(key, value ? 'true' : 'false');
+  } catch {
+    // Ignore storage errors
+  }
 }
 
 function getInitialMetronome(ex: StrengthExercise): MetronomeState {
@@ -96,25 +123,153 @@ export function GuidedWorkoutModal({
 
   const [restSecondsLeft, setRestSecondsLeft] = useState<number>(0);
   const [restTotalSeconds, setRestTotalSeconds] = useState<number>(45);
+  const [autoRest, setAutoRest] = useState<boolean>(() => readBoolPref(LS_AUTO_REST, true));
+  const [hapticsEnabled, setHapticsEnabled] = useState<boolean>(() =>
+    readBoolPref(LS_HAPTICS, true)
+  );
+  const [soundEnabled, setSoundEnabled] = useState<boolean>(() => readBoolPref(LS_SOUND, false));
   const [showFinishStep, setShowFinishStep] = useState(false);
+  const [confirmClose, setConfirmClose] = useState(false);
 
-  const [painScore, setPainScore] = useState<number>(1);
+  const [painScore, setPainScore] = useState<number>(0);
   const [notes, setNotes] = useState('');
   const [isSaving, setIsSaving] = useState(false);
   const [saveFeedback, setSaveFeedback] = useState<{ ok: boolean; message: string } | null>(null);
   const [elapsedMinutesStart] = useState(() => Date.now());
 
+  const audioCtxRef = useRef<AudioContext | null>(null);
+  const prevStageRef = useRef<MetronomeStage>(metronome.stage);
+  const prevRepCountRef = useRef<number>(metronome.repCount);
+  const prevRestRef = useRef<number>(restSecondsLeft);
+
   const currentEntry = resolvedEntries[currentIndex];
   const currentEx = currentEntry?.exercise;
   const currentItem = currentEntry?.item;
+
+  const totalSetsCompleted = Object.values(completedSets).reduce(
+    (sum, arr) => sum + arr.length,
+    0
+  );
+  const totalSetsPlanned = resolvedEntries.reduce((sum, entry) => sum + entry.item.sets, 0);
+
+  const ensureAudioContext = useCallback(() => {
+    try {
+      const AudioCtor =
+        window.AudioContext ??
+        (window as Window & { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+      if (!AudioCtor) return null;
+      if (!audioCtxRef.current) {
+        audioCtxRef.current = new AudioCtor();
+      }
+      if (audioCtxRef.current.state === 'suspended') {
+        void audioCtxRef.current.resume();
+      }
+      return audioCtxRef.current;
+    } catch {
+      return null;
+    }
+  }, []);
+
+  const playCue = useCallback(
+    (kind: 'stage' | 'rest_done') => {
+      if (hapticsEnabled && typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
+        try {
+          navigator.vibrate(kind === 'rest_done' ? [120, 60, 120] : 35);
+        } catch {
+          // Ignore vibrate errors
+        }
+      }
+      if (soundEnabled) {
+        const ctx = audioCtxRef.current;
+        if (ctx && ctx.state === 'running') {
+          try {
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+            osc.type = 'sine';
+            osc.frequency.value = kind === 'rest_done' ? 880 : 520;
+            gain.gain.setValueAtTime(0.06, ctx.currentTime);
+            gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + (kind === 'rest_done' ? 0.22 : 0.09));
+            osc.connect(gain);
+            gain.connect(ctx.destination);
+            osc.start();
+            osc.stop(ctx.currentTime + (kind === 'rest_done' ? 0.24 : 0.1));
+          } catch {
+            // Ignore audio errors
+          }
+        }
+      }
+    },
+    [hapticsEnabled, soundEnabled]
+  );
+
+  // Screen Wake Lock while guided workout is open
+  useEffect(() => {
+    if (typeof navigator === 'undefined' || !('wakeLock' in navigator)) {
+      return;
+    }
+    let sentinel: WakeLockSentinel | null = null;
+    let released = false;
+
+    const acquire = async () => {
+      if (released || document.visibilityState !== 'visible') return;
+      try {
+        sentinel = await navigator.wakeLock.request('screen');
+      } catch {
+        // Silently degrade if Wake Lock is blocked or unsupported
+      }
+    };
+
+    void acquire();
+    const handleVisibility = () => {
+      if (document.visibilityState === 'visible') {
+        void acquire();
+      }
+    };
+    document.addEventListener('visibilitychange', handleVisibility);
+
+    return () => {
+      released = true;
+      document.removeEventListener('visibilitychange', handleVisibility);
+      if (sentinel) {
+        void sentinel.release().catch(() => {});
+      }
+    };
+  }, []);
+
+  const requestClose = useCallback((): boolean => {
+    if (totalSetsCompleted > 0 && !saveFeedback?.ok) {
+      setConfirmClose(true);
+      return false;
+    }
+    onClose();
+    return true;
+  }, [onClose, saveFeedback?.ok, totalSetsCompleted]);
+
+  useModalBackClose(true, requestClose);
+
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        requestClose();
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => {
+      window.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [requestClose]);
 
   const selectExercise = (nextIdx: number) => {
     const clamped = Math.max(0, Math.min(resolvedEntries.length - 1, nextIdx));
     const targetEx = resolvedEntries[clamped]?.exercise;
     setShowFinishStep(false);
+    setConfirmClose(false);
     setCurrentIndex(clamped);
     if (targetEx) {
-      setMetronome(getInitialMetronome(targetEx));
+      const nextMetro = getInitialMetronome(targetEx);
+      setMetronome(nextMetro);
+      prevStageRef.current = nextMetro.stage;
+      prevRepCountRef.current = nextMetro.repCount;
     }
     setManualPhase(1);
     setRestSecondsLeft(0);
@@ -170,6 +325,17 @@ export function GuidedWorkoutModal({
     return () => window.clearInterval(timer);
   }, [metronome.running, currentEx]);
 
+  // Trigger sensory cue on tempo stage transition or iso completion
+  useEffect(() => {
+    const stageChanged = prevStageRef.current !== metronome.stage;
+    const repCompleted = metronome.repCount > prevRepCountRef.current;
+    if ((metronome.running && stageChanged) || (metronome.stage === 'iso' && repCompleted)) {
+      playCue(metronome.stage === 'iso' && repCompleted ? 'rest_done' : 'stage');
+    }
+    prevStageRef.current = metronome.stage;
+    prevRepCountRef.current = metronome.repCount;
+  }, [metronome.repCount, metronome.running, metronome.stage, playCue]);
+
   const isResting = restSecondsLeft > 0;
 
   useEffect(() => {
@@ -179,6 +345,14 @@ export function GuidedWorkoutModal({
     }, 1000);
     return () => window.clearInterval(timer);
   }, [isResting]);
+
+  // Trigger double vibration/beep when rest countdown hits 0
+  useEffect(() => {
+    if (prevRestRef.current === 1 && restSecondsLeft === 0) {
+      playCue('rest_done');
+    }
+    prevRestRef.current = restSecondsLeft;
+  }, [playCue, restSecondsLeft]);
 
   if (!currentEx || !currentItem) {
     return (
@@ -206,23 +380,70 @@ export function GuidedWorkoutModal({
     : manualPhase;
 
   const toggleSet = (setNum: number) => {
-    setCompletedSets((prev) => {
-      const existing = prev[currentIndex] ?? [];
-      const exists = existing.includes(setNum);
-      const next = exists
-        ? existing.filter((s) => s !== setNum)
-        : [...existing, setNum].sort((a, b) => a - b);
-      return { ...prev, [currentIndex]: next };
-    });
+    const existing = completedSets[currentIndex] ?? [];
+    const exists = existing.includes(setNum);
+    const next = exists
+      ? existing.filter((s) => s !== setNum)
+      : [...existing, setNum].sort((a, b) => a - b);
+
+    setCompletedSets((prev) => ({ ...prev, [currentIndex]: next }));
+    setConfirmClose(false);
+
+    if (!exists && autoRest) {
+      const nextTotalCompleted = totalSetsCompleted + 1;
+      const isLastExerciseAllDone =
+        currentIndex === resolvedEntries.length - 1 && nextTotalCompleted >= totalSetsPlanned;
+      if (!isLastExerciseAllDone) {
+        if (soundEnabled) {
+          ensureAudioContext();
+        }
+        setRestTotalSeconds(currentEx.restSec);
+        setRestSecondsLeft(currentEx.restSec);
+        setMetronome((prev) => ({ ...prev, running: false }));
+      }
+    }
   };
 
   const startRestTimer = (seconds: number) => {
+    if (soundEnabled) {
+      ensureAudioContext();
+    }
     setRestTotalSeconds(seconds);
     setRestSecondsLeft(seconds);
     setMetronome((prev) => ({ ...prev, running: false }));
   };
 
+  const toggleAutoRest = () => {
+    setAutoRest((prev) => {
+      const next = !prev;
+      writeBoolPref(LS_AUTO_REST, next);
+      return next;
+    });
+  };
+
+  const toggleHaptics = () => {
+    setHapticsEnabled((prev) => {
+      const next = !prev;
+      writeBoolPref(LS_HAPTICS, next);
+      return next;
+    });
+  };
+
+  const toggleSound = () => {
+    setSoundEnabled((prev) => {
+      const next = !prev;
+      writeBoolPref(LS_SOUND, next);
+      if (next) {
+        ensureAudioContext();
+      }
+      return next;
+    });
+  };
+
   const toggleMetronome = () => {
+    if (soundEnabled) {
+      ensureAudioContext();
+    }
     setRestSecondsLeft(0);
     setMetronome((prev) => {
       if (prev.running) {
@@ -236,14 +457,11 @@ export function GuidedWorkoutModal({
   };
 
   const resetMetronome = () => {
-    setMetronome(getInitialMetronome(currentEx));
+    const next = getInitialMetronome(currentEx);
+    setMetronome(next);
+    prevStageRef.current = next.stage;
+    prevRepCountRef.current = next.repCount;
   };
-
-  const totalSetsCompleted = Object.values(completedSets).reduce(
-    (sum, arr) => sum + arr.length,
-    0
-  );
-  const totalSetsPlanned = resolvedEntries.reduce((sum, entry) => sum + entry.item.sets, 0);
 
   const handleSaveWorkout = async () => {
     setIsSaving(true);
@@ -321,10 +539,38 @@ export function GuidedWorkoutModal({
               <p className="guided-subtitle">{groupMeta.label} · {currentEx.targetAreaLabel}</p>
             )}
           </div>
-          <button type="button" className="icon-btn" onClick={onClose} aria-label="Fermer le mode guidé">
+          <button type="button" className="icon-btn" onClick={requestClose} aria-label="Fermer le mode guidé">
             <X size={18} />
           </button>
         </div>
+
+        {confirmClose && (
+          <div className="guided-confirm-banner" role="alertdialog" aria-label="Confirmation de fermeture">
+            <div className="guided-confirm-msg">
+              <AlertTriangle size={16} aria-hidden="true" />
+              <span>
+                Quitter sans enregistrer ? {totalSetsCompleted} série{totalSetsCompleted > 1 ? 's' : ''} cochée{totalSetsCompleted > 1 ? 's' : ''} seront perdues.
+              </span>
+            </div>
+            <div className="guided-confirm-actions">
+              <button
+                type="button"
+                className="btn btn-secondary btn-sm"
+                onClick={() => setConfirmClose(false)}
+              >
+                Continuer la séance
+              </button>
+              <button
+                type="button"
+                className="btn btn-primary btn-sm"
+                style={{ background: 'var(--status-alert)' }}
+                onClick={onClose}
+              >
+                Quitter
+              </button>
+            </div>
+          </div>
+        )}
 
         {/* Step Navigation Strip */}
         <div className="guided-step-strip" aria-label="Progression des exercices">
@@ -398,6 +644,33 @@ export function GuidedWorkoutModal({
                     </div>
                   </div>
 
+                  <div className="guided-pref-toggles">
+                    <button
+                      type="button"
+                      className={`guided-pref-btn ${hapticsEnabled ? 'is-active' : ''}`}
+                      aria-pressed={hapticsEnabled}
+                      onClick={toggleHaptics}
+                      title="Vibration aux changements de phase et fin de repos"
+                    >
+                      <Vibrate size={13} aria-hidden="true" />
+                      <span>Vibreur</span>
+                    </button>
+                    <button
+                      type="button"
+                      className={`guided-pref-btn ${soundEnabled ? 'is-active' : ''}`}
+                      aria-pressed={soundEnabled}
+                      onClick={toggleSound}
+                      title="Bip discret optionnel"
+                    >
+                      {soundEnabled ? (
+                        <Volume2 size={13} aria-hidden="true" />
+                      ) : (
+                        <VolumeX size={13} aria-hidden="true" />
+                      )}
+                      <span>Bip</span>
+                    </button>
+                  </div>
+
                   {!metronome.running && (
                     <div className="segmented" aria-label="Position manuelle">
                       <button
@@ -463,7 +736,16 @@ export function GuidedWorkoutModal({
                         {restSecondsLeft > 0 ? `${restSecondsLeft}s` : `Prêt (${currentEx.restSec}s)`}
                       </div>
                     </div>
-                    <Timer size={18} className="guided-rest-icon" />
+                    <button
+                      type="button"
+                      className={`guided-pref-btn ${autoRest ? 'is-active' : ''}`}
+                      aria-pressed={autoRest}
+                      onClick={toggleAutoRest}
+                      title="Démarrer automatiquement le repos en cochant une série"
+                    >
+                      <Timer size={13} aria-hidden="true" />
+                      <span>Auto : {autoRest ? 'ON' : 'OFF'}</span>
+                    </button>
                   </div>
 
                   {restSecondsLeft > 0 ? (

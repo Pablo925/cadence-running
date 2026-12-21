@@ -24,9 +24,10 @@ import type {
   StrengthRoutineItem,
 } from '../types/training';
 import { useTraining } from '../context/TrainingContext';
-import { buildEventCompletionMap, isStrengthEvent } from '../utils/sessionMatching';
+import { buildEventCompletionMap, buildUnifiedStrengthLogs, isStrengthEvent } from '../utils/sessionMatching';
 import { matchStrengthExercises } from '../utils/workoutParser';
 import { formatDateFr, formatDuration, toLocalDateIso } from '../utils/formatters';
+import { useModalBackClose } from '../utils/useModalBackClose';
 import {
   MUSCLE_GROUP_META,
   MUSCLE_GROUP_ORDER,
@@ -115,6 +116,19 @@ export function StrengthView({
   const [prevInitialExerciseId, setPrevInitialExerciseId] = useState<string | null | undefined>(null);
   const [prevInitialRoutineEvent, setPrevInitialRoutineEvent] = useState<CalendarEvent | null | undefined>(null);
 
+  useModalBackClose(Boolean(detailExercise), () => setDetailExercise(null));
+
+  useEffect(() => {
+    if (!detailExercise) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setDetailExercise(null);
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [detailExercise]);
+
   if (initialExerciseId !== prevInitialExerciseId) {
     setPrevInitialExerciseId(initialExerciseId);
     if (initialExerciseId && STRENGTH_EXERCISE_MAP[initialExerciseId]) {
@@ -140,6 +154,11 @@ export function StrengthView({
       onClearInitial?.();
     }
   }, [initialExerciseId, initialRoutineEvent, onClearInitial]);
+
+  const unifiedStrengthLogs = useMemo(
+    () => buildUnifiedStrengthLogs(events, activities, completedStrengthLogs),
+    [activities, completedStrengthLogs, events]
+  );
 
   const upcomingStrengthEvents = useMemo(() => {
     const todayIso = toLocalDateIso(referenceNow);
@@ -447,55 +466,67 @@ export function StrengthView({
             <div className="card-header">
               <div>
                 <span className="card-kicker">Suivi récent</span>
-                <h3 className="card-title">Séances validées ({completedStrengthLogs.length})</h3>
+                <h3 className="card-title">Séances validées ({unifiedStrengthLogs.length})</h3>
               </div>
             </div>
 
-            {completedStrengthLogs.length === 0 ? (
+            {unifiedStrengthLogs.length === 0 ? (
               <p className="strength-empty-note">
                 Aucune séance de renforcement encore enregistrée ici. Lance une routine guidée pour
                 valider tes séries et synchroniser ton suivi avec Intervals.icu.
               </p>
             ) : (
               <div className="strength-log-list">
-                {completedStrengthLogs.slice(0, 6).map((log) => (
-                  <div key={log.id} className="strength-log-row">
-                    <div>
-                      <div className="strength-log-title">
-                        <span>{log.routineName}</span>
-                        <span className="badge mono">{formatDateFr(log.date)}</span>
+                {unifiedStrengthLogs.slice(0, 6).map((log) => {
+                  const sourceLabel =
+                    log.source === 'activity'
+                      ? 'Garmin'
+                      : log.source === 'intervals_note'
+                        ? 'Intervals.icu'
+                        : log.syncedToIntervals
+                          ? 'Synchronisé'
+                          : 'Local';
+                  return (
+                    <div key={log.id} className="strength-log-row">
+                      <div>
+                        <div className="strength-log-title">
+                          <span>{log.routineName}</span>
+                          <span className="badge mono">{formatDateFr(log.date)}</span>
+                        </div>
+                        <div className="strength-log-meta">
+                          <span>{log.durationMin} min</span>
+                          {log.exerciseIds.length > 0 && (
+                            <span>· {log.exerciseIds.length} exercices</span>
+                          )}
+                          {log.notes && <span>· « {log.notes} »</span>}
+                        </div>
                       </div>
-                      <div className="strength-log-meta">
-                        <span>{log.durationMin} min</span>
-                        <span>· {log.exerciseIds.length} exercices</span>
-                        {log.notes && <span>· « {log.notes} »</span>}
-                      </div>
-                    </div>
 
-                    <div className="strength-log-badges">
-                      {typeof log.painScore === 'number' && (
-                        <span
-                          className={`badge ${
-                            log.painScore <= 3 ? 'badge-ok' : 'badge-warn'
-                          }`}
-                        >
-                          Gêne {log.painScore}/10
+                      <div className="strength-log-badges">
+                        {typeof log.painScore === 'number' && (
+                          <span
+                            className={`badge ${
+                              log.painScore <= 3 ? 'badge-ok' : 'badge-warn'
+                            }`}
+                          >
+                            Gêne {log.painScore}/10
+                          </span>
+                        )}
+                        <span className={`badge ${log.syncedToIntervals ? 'badge-ok' : ''}`}>
+                          <CheckCircle2 size={12} />
+                          {sourceLabel}
                         </span>
-                      )}
-                      <span className={`badge ${log.syncedToIntervals ? 'badge-ok' : ''}`}>
-                        <CheckCircle2 size={12} />
-                        {log.syncedToIntervals ? 'Synchronisé' : 'Local'}
-                      </span>
+                      </div>
                     </div>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             )}
           </div>
         </div>
       )}
 
-      {/* TAB 2: VISUAL GUIDE (13 EXERCISES) */}
+      {/* TAB 2: VISUAL GUIDE (15 EXERCISES) */}
       {activeTab === 'guide' && (
         <div className="view-stack">
           <div className="card strength-filter-bar">
@@ -562,10 +593,21 @@ export function StrengthView({
           </div>
 
           {filteredExercises.length === 0 ? (
-            <div className="card">
-              <p className="strength-empty-note">
+            <div className="card" style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: 10 }}>
+              <p className="strength-empty-note" style={{ margin: 0 }}>
                 Aucun exercice ne correspond à ces filtres. Réinitialise la recherche ou la zone sélectionnée.
               </p>
+              <button
+                type="button"
+                className="btn btn-secondary btn-sm"
+                onClick={() => {
+                  setSearchQuery('');
+                  setGroupFilter('all');
+                  setPriorityFilter('all');
+                }}
+              >
+                Réinitialiser les filtres
+              </button>
             </div>
           ) : (
             <div className="strength-guide-grid">
@@ -625,7 +667,7 @@ export function StrengthView({
       {/* TAB 3: MUSCLE BALANCE MAP */}
       {activeTab === 'balance' && (
         <MuscleBalanceMap
-          completedLogs={completedStrengthLogs}
+          completedLogs={unifiedStrengthLogs}
           upcomingStrengthEvents={upcomingStrengthEvents}
           onSelectExercise={(exerciseId) => {
             const ex = STRENGTH_EXERCISE_MAP[exerciseId];

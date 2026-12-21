@@ -1,4 +1,11 @@
-import type { Activity, CalendarEvent, CompletedStrengthLog } from '../types/training';
+import type {
+  Activity,
+  CalendarEvent,
+  CompletedStrengthLog,
+  StrengthMuscleGroup,
+} from '../types/training';
+import { STRENGTH_EXERCISE_MAP } from '../data/strengthLibrary';
+import { matchStrengthExercises } from './workoutParser';
 
 export interface EventCompletion {
   isCompleted: boolean;
@@ -382,4 +389,220 @@ export function buildTodayAndUpcomingSummary(
     nextStrength,
     nextUpcomingOverall,
   };
+}
+
+export type UnifiedStrengthSource = 'local' | 'intervals_note' | 'activity';
+
+export interface UnifiedStrengthLog extends CompletedStrengthLog {
+  source: UnifiedStrengthSource;
+}
+
+function normalizeTitleKey(raw: string): string {
+  return stripRenfoPrefix(raw)
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^a-z0-9]+/g, ' ')
+    .trim();
+}
+
+function extractExerciseIdsFromNote(
+  noteEvent: CalendarEvent,
+  plannedEvent?: CalendarEvent | null
+): string[] {
+  const desc = noteEvent.description ?? '';
+  const explicitMatch = /exercices?\s*:\s*([^\n\r]+)/i.exec(desc);
+  if (explicitMatch) {
+    const ids = explicitMatch[1]
+      .split(/[,;]+/)
+      .map((s) => s.trim())
+      .filter((id) => Boolean(STRENGTH_EXERCISE_MAP[id]));
+    if (ids.length > 0) {
+      return Array.from(new Set(ids));
+    }
+  }
+
+  const matchedFromNote = matchStrengthExercises(noteEvent);
+  if (matchedFromNote.length > 0) {
+    return matchedFromNote;
+  }
+
+  if (plannedEvent) {
+    const matchedFromPlan = matchStrengthExercises(plannedEvent);
+    if (matchedFromPlan.length > 0) {
+      return matchedFromPlan;
+    }
+  }
+
+  return [];
+}
+
+function deriveMuscleGroupsFromExercises(exerciseIds: string[]): StrengthMuscleGroup[] {
+  const groups = new Set<StrengthMuscleGroup>();
+  for (const id of exerciseIds) {
+    const ex = STRENGTH_EXERCISE_MAP[id];
+    if (ex) {
+      groups.add(ex.muscleGroup);
+      for (const sec of ex.secondaryMuscles) {
+        groups.add(sec);
+      }
+    }
+  }
+  if (groups.size === 0) {
+    groups.add('achilles_calves');
+    groups.add('hip_itb');
+  }
+  return Array.from(groups);
+}
+
+function extractPainScoreFromNote(text?: string | null): number | null {
+  if (!text) return null;
+  const match = /douleur(?:\s+ressentie)?\s*:\s*(\d+(?:[.,]\d+)?)\s*\/\s*10/i.exec(text);
+  if (!match) return null;
+  const num = Number(match[1].replace(',', '.'));
+  if (!Number.isFinite(num)) return null;
+  return Math.max(0, Math.min(10, Math.round(num * 10) / 10));
+}
+
+function extractDurationMinFromNote(noteEvent: CalendarEvent): number {
+  if (noteEvent.moving_time && noteEvent.moving_time > 0) {
+    return Math.max(1, Math.round(noteEvent.moving_time / 60));
+  }
+  const combined = `${noteEvent.name}\n${noteEvent.description ?? ''}`;
+  const match = /\((\d+)\s*min\)/i.exec(combined) ?? /(\d+)\s*min\b/i.exec(combined);
+  if (match) {
+    const num = Number(match[1]);
+    if (Number.isFinite(num) && num > 0) {
+      return num;
+    }
+  }
+  return 25;
+}
+
+/**
+ * Merges local guided strength logs, Intervals.icu [RENFO FAIT] notes, and Garmin WeightTraining
+ * activities into a single deduplicated chronological list (newest first).
+ */
+export function buildUnifiedStrengthLogs(
+  events: CalendarEvent[],
+  activities: Activity[],
+  completedStrengthLogs: CompletedStrengthLog[]
+): UnifiedStrengthLog[] {
+  const completionIndex = buildEventCompletionMap(events, activities, completedStrengthLogs);
+
+  const plannedByDate = new Map<string, CalendarEvent>();
+  for (const ev of events) {
+    if (!isStrengthEvent(ev)) continue;
+    const d = ev.start_date_local.slice(0, 10);
+    if (!plannedByDate.has(d)) {
+      plannedByDate.set(d, ev);
+    }
+  }
+
+  // Track which local logs have a matching synced note or paired event
+  const syncedLocalIds = new Set<string>();
+  const matchedNoteIds = new Set<string>();
+
+  for (const [, comp] of completionIndex.completionByEventId) {
+    if (comp.strengthLog && (comp.strengthNote || comp.activity)) {
+      syncedLocalIds.add(comp.strengthLog.id);
+    }
+    if (comp.strengthLog && comp.strengthNote) {
+      matchedNoteIds.add(String(comp.strengthNote.id));
+    }
+  }
+
+  // 1. Start with local guided logs
+  const unified: UnifiedStrengthLog[] = completedStrengthLogs.map((log) => ({
+    ...log,
+    syncedToIntervals: log.syncedToIntervals || syncedLocalIds.has(log.id),
+    source: 'local',
+  }));
+
+  const coveredDates = new Set<string>(completedStrengthLogs.map((l) => l.date.slice(0, 10)));
+
+  // 2. Add Intervals.icu [RENFO FAIT] notes not already matched to a local log
+  const strengthNotes = events.filter(isStrengthNoteEvent);
+  for (const note of strengthNotes) {
+    const noteId = String(note.id);
+    if (matchedNoteIds.has(noteId)) continue;
+
+    const dateIso = note.start_date_local.slice(0, 10);
+    const noteTitleKey = normalizeTitleKey(note.name);
+
+    const matchingLocalIdx = unified.findIndex(
+      (entry) =>
+        entry.source === 'local' &&
+        entry.date.slice(0, 10) === dateIso &&
+        normalizeTitleKey(entry.routineName) === noteTitleKey
+    );
+
+    if (matchingLocalIdx !== -1) {
+      unified[matchingLocalIdx] = {
+        ...unified[matchingLocalIdx],
+        syncedToIntervals: true,
+      };
+      matchedNoteIds.add(noteId);
+      continue;
+    }
+
+    const plannedEv = plannedByDate.get(dateIso) ?? null;
+    const exerciseIds = extractExerciseIdsFromNote(note, plannedEv);
+    const painScore = extractPainScoreFromNote(note.description);
+    const notesLine = /notes?\s*:\s*(.+)/i.exec(note.description ?? '')?.[1]?.trim();
+
+    unified.push({
+      id: `note-${noteId}`,
+      date: dateIso,
+      routineName: stripRenfoPrefix(note.name),
+      durationMin: extractDurationMinFromNote(note),
+      exerciseIds,
+      muscleGroups: deriveMuscleGroupsFromExercises(exerciseIds),
+      painScore,
+      notes: notesLine || undefined,
+      syncedToIntervals: true,
+      source: 'intervals_note',
+    });
+    coveredDates.add(dateIso);
+  }
+
+  // 3. Add Garmin WeightTraining/Strength activities not already covered the same day
+  for (const act of activities) {
+    if (!isStrengthActivity(act)) continue;
+    const dateIso = act.start_date_local.slice(0, 10);
+    if (coveredDates.has(dateIso)) continue;
+
+    const plannedEv = plannedByDate.get(dateIso) ?? null;
+    const synthetic: CalendarEvent = {
+      id: act.id,
+      start_date_local: act.start_date_local,
+      category: 'WORKOUT',
+      type: act.type,
+      name: act.name,
+      description: act.description,
+    };
+    const matchedFromAct = matchStrengthExercises(synthetic);
+    const exerciseIds =
+      matchedFromAct.length > 0
+        ? matchedFromAct
+        : plannedEv
+          ? matchStrengthExercises(plannedEv)
+          : [];
+
+    unified.push({
+      id: `act-${act.id}`,
+      date: dateIso,
+      routineName: act.name || 'Renforcement (Garmin)',
+      durationMin: Math.max(1, Math.round((act.moving_time ?? act.elapsed_time ?? 1500) / 60)),
+      exerciseIds,
+      muscleGroups: deriveMuscleGroupsFromExercises(exerciseIds),
+      painScore: null,
+      notes: act.description?.trim() || undefined,
+      syncedToIntervals: true,
+      source: 'activity',
+    });
+    coveredDates.add(dateIso);
+  }
+
+  return unified.sort((a, b) => b.date.localeCompare(a.date));
 }

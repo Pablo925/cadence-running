@@ -4,6 +4,7 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from 'react';
@@ -161,6 +162,7 @@ export function TrainingProvider({ children }: { children: ReactNode }) {
   const [isSyncing, setIsSyncing] = useState<boolean>(false);
   const [lastSyncedAt, setLastSyncedAt] = useState<string | null>(null);
   const [syncError, setSyncError] = useState<string | null>(null);
+  const [lastFlushMessage, setLastFlushMessage] = useState<string | null>(null);
 
   const [localWellness, setLocalWellness] = useState<Record<string, LocalWellnessPatch>>(() =>
     readJsonStorage<Record<string, LocalWellnessPatch>>(LS_LOCAL_WELLNESS, {})
@@ -177,6 +179,58 @@ export function TrainingProvider({ children }: { children: ReactNode }) {
   const [localActMessages, setLocalActMessages] = useState<Record<string, ActivityMessage[]>>(() =>
     readJsonStorage<Record<string, ActivityMessage[]>>(LS_LOCAL_ACT_MESSAGES, {})
   );
+
+  const localWellnessRef = useRef(localWellness);
+  const localNotesRef = useRef(localNotes);
+  const completedStrengthLogsRef = useRef(completedStrengthLogs);
+  const localActFeedbackRef = useRef(localActFeedback);
+  const localActMessagesRef = useRef(localActMessages);
+  const syncInFlightRef = useRef(false);
+  const flushTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    localWellnessRef.current = localWellness;
+  }, [localWellness]);
+  useEffect(() => {
+    localNotesRef.current = localNotes;
+  }, [localNotes]);
+  useEffect(() => {
+    completedStrengthLogsRef.current = completedStrengthLogs;
+  }, [completedStrengthLogs]);
+  useEffect(() => {
+    localActFeedbackRef.current = localActFeedback;
+  }, [localActFeedback]);
+  useEffect(() => {
+    localActMessagesRef.current = localActMessages;
+  }, [localActMessages]);
+
+  useEffect(() => {
+    return () => {
+      if (flushTimerRef.current != null) {
+        window.clearTimeout(flushTimerRef.current);
+      }
+    };
+  }, []);
+
+  const clearSyncError = useCallback(() => setSyncError(null), []);
+  const clearFlushMessage = useCallback(() => {
+    if (flushTimerRef.current != null) {
+      window.clearTimeout(flushTimerRef.current);
+      flushTimerRef.current = null;
+    }
+    setLastFlushMessage(null);
+  }, []);
+
+  const showTransientFlushMessage = useCallback((message: string) => {
+    if (flushTimerRef.current != null) {
+      window.clearTimeout(flushTimerRef.current);
+    }
+    setLastFlushMessage(message);
+    flushTimerRef.current = window.setTimeout(() => {
+      flushTimerRef.current = null;
+      setLastFlushMessage(null);
+    }, 3500);
+  }, []);
 
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', theme);
@@ -208,8 +262,160 @@ export function TrainingProvider({ children }: { children: ReactNode }) {
     setTheme((prev) => (prev === 'light' ? 'dark' : 'light'));
   }, []);
 
+  const flushPendingChanges = useCallback(
+    async (
+      activeKey: string,
+      athleteId: string
+    ): Promise<{ flushedCount: number; failedCount: number; lastError: string | null }> => {
+      let flushedCount = 0;
+      let failedCount = 0;
+      let lastError: string | null = null;
+
+      // 1. Pending wellness check-ins
+      const wellnessEntries = Object.entries(localWellnessRef.current).filter(
+        ([, patch]) => patch._pending
+      );
+      for (const [dateIso, patch] of wellnessEntries) {
+        try {
+          const { _pending: _ignored, ...cleanPatch } = patch;
+          await saveWellnessEntry(activeKey, athleteId, dateIso, cleanPatch);
+          flushedCount += 1;
+          setLocalWellness((prev) => {
+            const { [dateIso]: _removed, ...rest } = prev;
+            localWellnessRef.current = rest;
+            writeJsonStorage(LS_LOCAL_WELLNESS, rest);
+            return rest;
+          });
+        } catch (err) {
+          failedCount += 1;
+          lastError = toErrorMessage(err);
+        }
+      }
+
+      // 2. Pending activity feedback
+      const feedbackEntries = Object.entries(localActFeedbackRef.current).filter(
+        ([, patch]) => patch._pending
+      );
+      for (const [activityId, patch] of feedbackEntries) {
+        try {
+          const { _pending: _ignored, ...cleanPatch } = patch;
+          await saveActivityFeedback(activeKey, activityId, cleanPatch);
+          flushedCount += 1;
+          setLocalActFeedback((prev) => {
+            const { [activityId]: _removed, ...rest } = prev;
+            localActFeedbackRef.current = rest;
+            writeJsonStorage(LS_LOCAL_ACT_FEEDBACK, rest);
+            return rest;
+          });
+        } catch (err) {
+          failedCount += 1;
+          lastError = toErrorMessage(err);
+        }
+      }
+
+      // 3. Pending coach notes
+      const pendingNotes = localNotesRef.current.filter((n) => n._pending);
+      for (const note of pendingNotes) {
+        try {
+          const dateIso = note.start_date_local.slice(0, 10);
+          await createCalendarNote(
+            activeKey,
+            athleteId,
+            dateIso,
+            note.name,
+            note.description ?? ''
+          );
+          flushedCount += 1;
+          setLocalNotes((prev) => {
+            const next = prev.filter((item) => String(item.id) !== String(note.id));
+            localNotesRef.current = next;
+            writeJsonStorage(LS_LOCAL_NOTES, next);
+            return next;
+          });
+        } catch (err) {
+          failedCount += 1;
+          lastError = toErrorMessage(err);
+        }
+      }
+
+      // 4. Unsynced completed strength logs
+      const pendingStrength = completedStrengthLogsRef.current.filter(
+        (log) => !log.syncedToIntervals
+      );
+      for (const log of pendingStrength) {
+        try {
+          const summaryLines = [
+            `Séance renfo complétée : ${log.routineName} (${log.durationMin} min)`,
+            log.exerciseIds.length > 0 ? `Exercices : ${log.exerciseIds.join(', ')}` : '',
+            log.painScore != null ? `Douleur ressentie : ${log.painScore}/10` : '',
+            log.notes ? `Notes : ${log.notes}` : '',
+          ]
+            .filter(Boolean)
+            .join('\n');
+          await logStrengthSessionToIntervals(
+            activeKey,
+            athleteId,
+            log.date,
+            log.routineName,
+            log.durationMin,
+            summaryLines
+          );
+          flushedCount += 1;
+          setCompletedStrengthLogs((prev) => {
+            const next = prev.map((item) =>
+              item.id === log.id ? { ...item, syncedToIntervals: true } : item
+            );
+            completedStrengthLogsRef.current = next;
+            writeJsonStorage(LS_LOCAL_STRENGTH_LOGS, next);
+            return next;
+          });
+        } catch (err) {
+          failedCount += 1;
+          lastError = toErrorMessage(err);
+        }
+      }
+
+      // 5. Pending activity messages (local-*)
+      const msgEntries = Object.entries(localActMessagesRef.current);
+      for (const [activityId, list] of msgEntries) {
+        const locals = list.filter((m) => String(m.id).startsWith('local-'));
+        for (const localMsg of locals) {
+          try {
+            await postActivityMessage(activeKey, activityId, localMsg.content);
+            flushedCount += 1;
+            setLocalActMessages((prev) => {
+              const currentList = prev[activityId] ?? [];
+              const filtered = currentList.filter(
+                (item) => String(item.id) !== String(localMsg.id)
+              );
+              const next = { ...prev };
+              if (filtered.length > 0) {
+                next[activityId] = filtered;
+              } else {
+                delete next[activityId];
+              }
+              localActMessagesRef.current = next;
+              writeJsonStorage(LS_LOCAL_ACT_MESSAGES, next);
+              return next;
+            });
+          } catch (err) {
+            failedCount += 1;
+            lastError = toErrorMessage(err);
+          }
+        }
+      }
+
+      return { flushedCount, failedCount, lastError };
+    },
+    []
+  );
+
   const runLiveSync = useCallback(
     async (activeKey: string, knownAthleteId?: string | null): Promise<boolean> => {
+      if (syncInFlightRef.current) {
+        return false;
+      }
+      syncInFlightRef.current = true;
       setIsSyncing(true);
       setSyncError(null);
       try {
@@ -218,6 +424,7 @@ export function TrainingProvider({ children }: { children: ReactNode }) {
           const profile = await verifyAndFetchProfile(activeKey);
           athleteId = profile.id;
         }
+        const flushResult = await flushPendingChanges(activeKey, athleteId);
         const live = await fetchAllIntervalsData(activeKey, athleteId);
         const nowIso = new Date().toISOString();
         const payload: SnapshotPayload = {
@@ -232,15 +439,28 @@ export function TrainingProvider({ children }: { children: ReactNode }) {
         setBaseData(payload);
         setSyncMode('live');
         setLastSyncedAt(nowIso);
+
+        if (flushResult.failedCount > 0) {
+          setSyncError(
+            `${flushResult.failedCount} modification(s) non envoyée(s)${
+              flushResult.lastError ? ` (${flushResult.lastError})` : ''
+            }.`
+          );
+        } else if (flushResult.flushedCount > 0) {
+          showTransientFlushMessage(
+            `${flushResult.flushedCount} élément${flushResult.flushedCount > 1 ? 's' : ''} synchronisé${flushResult.flushedCount > 1 ? 's' : ''} avec Intervals.icu.`
+          );
+        }
         return true;
       } catch (err) {
         setSyncError(toErrorMessage(err));
         return false;
       } finally {
+        syncInFlightRef.current = false;
         setIsSyncing(false);
       }
     },
-    []
+    [flushPendingChanges, showTransientFlushMessage]
   );
 
   useEffect(() => {
@@ -267,9 +487,6 @@ export function TrainingProvider({ children }: { children: ReactNode }) {
         } catch {
           if (!cancelled) {
             setBaseData(EMPTY_BASE);
-            if (apiKey) {
-              setSyncError('Synchronisation initiale en cours…');
-            }
           }
         } finally {
           if (!cancelled) {
@@ -327,26 +544,31 @@ export function TrainingProvider({ children }: { children: ReactNode }) {
     });
   }, [baseData.activities, localActFeedback]);
 
-  const hasPendingLocalChanges = useMemo<boolean>(() => {
-    if (Object.values(localWellness).some((w) => w._pending)) {
-      return true;
-    }
-    if (localNotes.some((n) => n._pending)) {
-      return true;
-    }
-    if (completedStrengthLogs.some((log) => !log.syncedToIntervals)) {
-      return true;
-    }
-    if (Object.values(localActFeedback).some((f) => f._pending)) {
-      return true;
-    }
+  const pendingLocalCount = useMemo<number>(() => {
+    let count = 0;
+    count += Object.values(localWellness).filter((w) => w._pending).length;
+    count += localNotes.filter((n) => n._pending).length;
+    count += completedStrengthLogs.filter((log) => !log.syncedToIntervals).length;
+    count += Object.values(localActFeedback).filter((f) => f._pending).length;
     for (const list of Object.values(localActMessages)) {
-      if (list.some((m) => String(m.id).startsWith('local-'))) {
-        return true;
-      }
+      count += list.filter((m) => String(m.id).startsWith('local-')).length;
     }
-    return false;
+    return count;
   }, [localWellness, localNotes, completedStrengthLogs, localActFeedback, localActMessages]);
+
+  const hasPendingLocalChanges = pendingLocalCount > 0;
+
+  useEffect(() => {
+    const handleOnline = () => {
+      if (apiKey && pendingLocalCount > 0) {
+        void runLiveSync(apiKey, baseData.athlete?.id);
+      }
+    };
+    window.addEventListener('online', handleOnline);
+    return () => {
+      window.removeEventListener('online', handleOnline);
+    };
+  }, [apiKey, baseData.athlete?.id, pendingLocalCount, runLiveSync]);
 
   const connectApiKey = useCallback(
     async (rawKey: string): Promise<{ ok: boolean; error?: string }> => {
@@ -354,10 +576,15 @@ export function TrainingProvider({ children }: { children: ReactNode }) {
       if (!clean) {
         return { ok: false, error: 'Saisis une clé API Intervals.icu valide.' };
       }
+      if (syncInFlightRef.current) {
+        return { ok: false, error: 'Une synchronisation est déjà en cours.' };
+      }
+      syncInFlightRef.current = true;
       setIsSyncing(true);
       setSyncError(null);
       try {
         const profile = await verifyAndFetchProfile(clean);
+        const flushResult = await flushPendingChanges(clean, profile.id);
         const live = await fetchAllIntervalsData(clean, profile.id);
         const nowIso = new Date().toISOString();
         const payload: SnapshotPayload = {
@@ -378,16 +605,26 @@ export function TrainingProvider({ children }: { children: ReactNode }) {
         setBaseData(payload);
         setSyncMode('live');
         setLastSyncedAt(nowIso);
+        if (flushResult.failedCount > 0) {
+          setSyncError(
+            `${flushResult.failedCount} modification(s) locale(s) n'ont pas pu être envoyées.`
+          );
+        } else if (flushResult.flushedCount > 0) {
+          showTransientFlushMessage(
+            `${flushResult.flushedCount} élément${flushResult.flushedCount > 1 ? 's' : ''} synchronisé${flushResult.flushedCount > 1 ? 's' : ''} avec Intervals.icu.`
+          );
+        }
         return { ok: true };
       } catch (err) {
         const message = toErrorMessage(err);
         setSyncError(message);
         return { ok: false, error: message };
       } finally {
+        syncInFlightRef.current = false;
         setIsSyncing(false);
       }
     },
-    []
+    [flushPendingChanges, showTransientFlushMessage]
   );
 
   const disconnectApiKey = useCallback(() => {
@@ -443,6 +680,7 @@ export function TrainingProvider({ children }: { children: ReactNode }) {
         existing?.comments
       );
 
+      const maxPain = Math.max(payload.achillesPain ?? -1, payload.itbPain ?? -1);
       const patch: Partial<WellnessEntry> = {
         fatigue: payload.fatigue,
         soreness: payload.soreness,
@@ -450,6 +688,12 @@ export function TrainingProvider({ children }: { children: ReactNode }) {
         stress: payload.stress,
         sleepQuality: payload.sleepQuality,
         comments: serializedComments,
+        ...(maxPain >= 0
+          ? {
+              injury:
+                maxPain <= 1 ? 0 : maxPain <= 2 ? 1 : maxPain <= 3 ? 2 : maxPain <= 5 ? 3 : 4,
+            }
+          : {}),
       };
 
       const saveLocal = (pending: boolean): void => {
@@ -762,6 +1006,10 @@ export function TrainingProvider({ children }: { children: ReactNode }) {
       lastSyncedAt,
       syncError,
       hasPendingLocalChanges,
+      pendingLocalCount,
+      lastFlushMessage,
+      clearSyncError,
+      clearFlushMessage,
       theme,
       toggleTheme,
       connectApiKey,
@@ -788,6 +1036,10 @@ export function TrainingProvider({ children }: { children: ReactNode }) {
       lastSyncedAt,
       syncError,
       hasPendingLocalChanges,
+      pendingLocalCount,
+      lastFlushMessage,
+      clearSyncError,
+      clearFlushMessage,
       theme,
       toggleTheme,
       connectApiKey,

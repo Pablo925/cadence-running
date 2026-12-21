@@ -42,6 +42,7 @@ import '../styles/planning.css';
 
 export interface PlanningViewProps {
   onOpenStrengthEvent: (event: CalendarEvent) => void;
+  onOpenActivity?: (activity: Activity, plannedEvent?: CalendarEvent | null) => void;
 }
 
 type PlanningLayoutMode = 'weeks' | 'month';
@@ -84,12 +85,72 @@ interface WeekGroup {
   days: DayRow[];
 }
 
-const PLAN_MONTHS: MonthOption[] = [
-  { key: '2026-12', label: 'Décembre 2026', shortLabel: 'Déc. 2026' },
-  { key: '2027-01', label: 'Janvier 2027', shortLabel: 'Jan. 2027' },
-  { key: '2027-02', label: 'Février 2027', shortLabel: 'Fév. 2027' },
-  { key: '2027-03', label: 'Mars 2027', shortLabel: 'Mars 2027' },
-];
+function shiftMonthKey(ym: string, deltaMonths: number): string {
+  const [y, m] = ym.split('-').map(Number);
+  const dt = new Date(Date.UTC(y, m - 1 + deltaMonths, 1));
+  return `${dt.getUTCFullYear()}-${String(dt.getUTCMonth() + 1).padStart(2, '0')}`;
+}
+
+function formatMonthOption(key: string): MonthOption {
+  const [y, m] = key.split('-').map(Number);
+  const dt = new Date(Date.UTC(y, m - 1, 15));
+  const rawLong = new Intl.DateTimeFormat('fr-FR', {
+    month: 'long',
+    year: 'numeric',
+    timeZone: 'UTC',
+  }).format(dt);
+  const rawShort = new Intl.DateTimeFormat('fr-FR', {
+    month: 'short',
+    year: 'numeric',
+    timeZone: 'UTC',
+  }).format(dt);
+  return {
+    key,
+    label: rawLong.charAt(0).toUpperCase() + rawLong.slice(1),
+    shortLabel: rawShort.charAt(0).toUpperCase() + rawShort.slice(1),
+  };
+}
+
+function buildPlanMonths(
+  todayIso: string,
+  events: CalendarEvent[],
+  activities: Activity[]
+): MonthOption[] {
+  const todayYm = todayIso.slice(0, 7);
+  let minYm = shiftMonthKey(todayYm, -1);
+  let maxYm = shiftMonthKey(todayYm, 2);
+
+  for (const ev of events) {
+    const startYm = ev.start_date_local.slice(0, 7);
+    if (/^\d{4}-\d{2}$/.test(startYm)) {
+      if (startYm < minYm) minYm = startYm;
+      if (startYm > maxYm) maxYm = startYm;
+    }
+    const endYm = ev.end_date_local?.slice(0, 7);
+    if (endYm && /^\d{4}-\d{2}$/.test(endYm) && endYm > maxYm) {
+      maxYm = endYm;
+    }
+  }
+
+  for (const act of activities) {
+    const ym = act.start_date_local.slice(0, 7);
+    if (/^\d{4}-\d{2}$/.test(ym)) {
+      if (ym < minYm) minYm = ym;
+      if (ym > maxYm) maxYm = ym;
+    }
+  }
+
+  const months: MonthOption[] = [];
+  let cursor = minYm;
+  let guard = 0;
+  while (cursor <= maxYm && guard < 18) {
+    months.push(formatMonthOption(cursor));
+    cursor = shiftMonthKey(cursor, 1);
+    guard += 1;
+  }
+
+  return months.length > 0 ? months : [formatMonthOption(todayYm)];
+}
 
 const WEEKDAY_HEADERS = ['Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam', 'Dim'];
 
@@ -236,20 +297,15 @@ function sortWorkoutsInDay(a: CalendarEvent, b: CalendarEvent): number {
   return aStr - bStr;
 }
 
-export function PlanningView({ onOpenStrengthEvent }: PlanningViewProps) {
+export function PlanningView({ onOpenStrengthEvent, onOpenActivity }: PlanningViewProps) {
   const { events, activities, completedStrengthLogs } = useTraining();
   const todayIso = toLocalDateIso();
   const currentWeekStart = useMemo(() => getWeekStartIso(todayIso), [todayIso]);
 
-  const defaultMonthKey = useMemo(() => {
-    const ym = todayIso.slice(0, 7);
-    return PLAN_MONTHS.some((m) => m.key === ym) ? ym : PLAN_MONTHS[0].key;
-  }, [todayIso]);
-
   const [layoutMode, setLayoutMode] = useState<PlanningLayoutMode>('weeks');
   const [filter, setFilter] = useState<PlanningFilter>('all');
   const [showPastWeeks, setShowPastWeeks] = useState<boolean>(false);
-  const [selectedMonth, setSelectedMonth] = useState<string>(defaultMonthKey);
+  const [selectedMonth, setSelectedMonth] = useState<string>(() => todayIso.slice(0, 7));
   const [modalTarget, setModalTarget] = useState<ModalTarget | null>(null);
 
   // Unified completion matching (Run + Strength + local logs + [RENFO FAIT] notes)
@@ -262,6 +318,11 @@ export function PlanningView({ onOpenStrengthEvent }: PlanningViewProps) {
   const visibleEvents = useMemo(
     () => events.filter((ev) => !completionIndex.usedStrengthNoteIds.has(String(ev.id))),
     [completionIndex.usedStrengthNoteIds, events]
+  );
+
+  const planMonths = useMemo(
+    () => buildPlanMonths(todayIso, visibleEvents, activities),
+    [activities, todayIso, visibleEvents]
   );
 
   // Determine plan start anchor (Monday of first planned workout, or 2026-12-14)
@@ -410,9 +471,12 @@ export function PlanningView({ onOpenStrengthEvent }: PlanningViewProps) {
   ]);
 
   // Monthly calendar data
-  const monthIndex = PLAN_MONTHS.findIndex((m) => m.key === selectedMonth);
-  const currentMonthMeta = PLAN_MONTHS[monthIndex] ?? PLAN_MONTHS[0];
-  const monthCells = useMemo(() => buildMonthCells(selectedMonth), [selectedMonth]);
+  const rawMonthIndex = planMonths.findIndex((m) => m.key === selectedMonth);
+  const currentMonthMeta =
+    planMonths[rawMonthIndex >= 0 ? rawMonthIndex : 0] ?? planMonths[0];
+  const monthIndex = rawMonthIndex >= 0 ? rawMonthIndex : 0;
+  const activeMonthKey = currentMonthMeta.key;
+  const monthCells = useMemo(() => buildMonthCells(activeMonthKey), [activeMonthKey]);
 
   const getItemsForDay = useCallback(
     (dateIso: string) => {
@@ -826,7 +890,7 @@ export function PlanningView({ onOpenStrengthEvent }: PlanningViewProps) {
                 style={{ width: 44, height: 44 }}
                 disabled={monthIndex <= 0}
                 onClick={() => {
-                  if (monthIndex > 0) setSelectedMonth(PLAN_MONTHS[monthIndex - 1].key);
+                  if (monthIndex > 0) setSelectedMonth(planMonths[monthIndex - 1].key);
                 }}
                 aria-label="Mois précédent"
               >
@@ -839,10 +903,10 @@ export function PlanningView({ onOpenStrengthEvent }: PlanningViewProps) {
                 type="button"
                 className="icon-btn"
                 style={{ width: 44, height: 44 }}
-                disabled={monthIndex >= PLAN_MONTHS.length - 1}
+                disabled={monthIndex >= planMonths.length - 1}
                 onClick={() => {
-                  if (monthIndex < PLAN_MONTHS.length - 1) {
-                    setSelectedMonth(PLAN_MONTHS[monthIndex + 1].key);
+                  if (monthIndex < planMonths.length - 1) {
+                    setSelectedMonth(planMonths[monthIndex + 1].key);
                   }
                 }}
                 aria-label="Mois suivant"
@@ -852,11 +916,11 @@ export function PlanningView({ onOpenStrengthEvent }: PlanningViewProps) {
             </div>
 
             <div className="calendar-month-tabs">
-              {PLAN_MONTHS.map((m) => (
+              {planMonths.map((m) => (
                 <button
                   key={m.key}
                   type="button"
-                  className={`chip ${selectedMonth === m.key ? 'is-active' : ''}`}
+                  className={`chip ${activeMonthKey === m.key ? 'is-active' : ''}`}
                   onClick={() => setSelectedMonth(m.key)}
                 >
                   {m.shortLabel}
@@ -1138,6 +1202,7 @@ export function PlanningView({ onOpenStrengthEvent }: PlanningViewProps) {
           completion={modalTarget.completion}
           onClose={() => setModalTarget(null)}
           onOpenStrengthEvent={onOpenStrengthEvent}
+          onOpenActivity={onOpenActivity}
         />
       )}
     </div>

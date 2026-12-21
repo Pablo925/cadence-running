@@ -22,6 +22,7 @@ import {
   formatPaceFromSpeed,
 } from '../../utils/formatters';
 import { HrZonesChart } from '../charts/HrZonesChart';
+import { useModalBackClose } from '../../utils/useModalBackClose';
 import '../../styles/progress.css';
 
 export interface ActivityDetailModalProps {
@@ -188,6 +189,8 @@ export function ActivityDetailModal({
       cancelled = true;
     };
   }, [activity.id, getActivityMessages]);
+
+  useModalBackClose(true, onClose);
 
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {

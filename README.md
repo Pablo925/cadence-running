@@ -3,7 +3,7 @@
 Application PWA personnalisée (ordinateur & Google Pixel 11 Pro) synchronisée en temps réel avec l'API [Intervals.icu](https://intervals.icu).
 
 ## Confidentialité
-- Ce dépôt contient uniquement le code applicatif et les 13 planches d'exercices de renforcement.
+- Ce dépôt contient uniquement le code applicatif et les 15 planches d'exercices de renforcement.
 - **Aucune donnée personnelle** (sorties, calendrier, suivi santé) ni **aucune clé API** n'est stockée dans le code.
 - Chaque appareil se connecte directement à Intervals.icu ; la clé API reste stockée uniquement dans le `localStorage` du navigateur local.
 

@@ -69,8 +69,9 @@ import '../styles/planning.css';
 import '../styles/charts.css';
 
 export interface OverviewViewProps {
-  onNavigateTab: (tab: AppTab) => void;
+  onNavigateTab: (tab: AppTab, anchor?: string) => void;
   onOpenStrengthEvent: (event: CalendarEvent) => void;
+  onOpenActivity?: (activity: Activity, plannedEvent?: CalendarEvent | null) => void;
 }
 
 interface ModalTarget {
@@ -126,7 +127,11 @@ function activityToSyntheticEvent(act: Activity): CalendarEvent {
   };
 }
 
-export function OverviewView({ onNavigateTab, onOpenStrengthEvent }: OverviewViewProps) {
+export function OverviewView({
+  onNavigateTab,
+  onOpenStrengthEvent,
+  onOpenActivity,
+}: OverviewViewProps) {
   const { athlete, runSettings, events, activities, wellness, completedStrengthLogs } =
     useTraining();
   const [modalTarget, setModalTarget] = useState<ModalTarget | null>(null);
@@ -1820,7 +1825,7 @@ export function OverviewView({ onNavigateTab, onOpenStrengthEvent }: OverviewVie
               <button
                 type="button"
                 className="overview-kpi-link"
-                onClick={() => onNavigateTab('health')}
+                onClick={() => onNavigateTab('health', 'trends')}
               >
                 Détails
                 <ArrowRight size={13} aria-hidden="true" />
@@ -1888,6 +1893,7 @@ export function OverviewView({ onNavigateTab, onOpenStrengthEvent }: OverviewVie
           completion={modalTarget.completion ?? findCompletion(modalTarget.event)}
           onClose={() => setModalTarget(null)}
           onOpenStrengthEvent={onOpenStrengthEvent}
+          onOpenActivity={onOpenActivity}
         />
       )}
     </div>

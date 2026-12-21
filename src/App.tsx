@@ -4,12 +4,21 @@ import { AppShell } from './components/layout/AppShell';
 import { BrandMark } from './components/layout/BrandMark';
 import { SettingsModal } from './components/settings/SettingsModal';
 import { useTraining } from './context/TrainingContext';
-import type { AppTab, CalendarEvent } from './types/training';
+import { ActivityDetailModal } from './components/progress/ActivityDetailModal';
+import type { Activity, AppTab, CalendarEvent } from './types/training';
 import { HealthCoachView } from './views/HealthCoachView';
 import { OverviewView } from './views/OverviewView';
 import { PlanningView } from './views/PlanningView';
 import { ProgressView } from './views/ProgressView';
 import { StrengthView } from './views/StrengthView';
+
+const VALID_TABS = new Set<AppTab>(['overview', 'planning', 'progress', 'strength', 'health']);
+
+function readInitialTab(): AppTab {
+  if (typeof window === 'undefined') return 'overview';
+  const rawHash = window.location.hash.replace(/^#/, '').trim().toLowerCase() as AppTab;
+  return VALID_TABS.has(rawHash) ? rawHash : 'overview';
+}
 
 function WelcomeConnectScreen() {
   const { connectApiKey, isSyncing, syncError, theme, toggleTheme } = useTraining();
@@ -157,30 +166,78 @@ function WelcomeConnectScreen() {
 }
 
 export function App() {
-  const { loading, athlete } = useTraining();
-  const [activeTab, setActiveTab] = useState<AppTab>('overview');
+  const { loading, athlete, activities } = useTraining();
+  const [activeTab, setActiveTab] = useState<AppTab>(readInitialTab);
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const [pendingStrengthEvent, setPendingStrengthEvent] = useState<CalendarEvent | null>(null);
   const [pendingExerciseId, setPendingExerciseId] = useState<string | null>(null);
+  const [pendingHealthAnchor, setPendingHealthAnchor] = useState<string | null>(null);
+  const [activeActivityModal, setActiveActivityModal] = useState<{
+    activityId: string;
+    plannedEvent?: CalendarEvent | null;
+  } | null>(null);
 
   useEffect(() => {
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-  }, [activeTab]);
+    const syncFromHash = () => {
+      const next = readInitialTab();
+      setActiveTab((prev) => (prev === next ? prev : next));
+    };
+    window.addEventListener('hashchange', syncFromHash);
+    window.addEventListener('popstate', syncFromHash);
+    return () => {
+      window.removeEventListener('hashchange', syncFromHash);
+      window.removeEventListener('popstate', syncFromHash);
+    };
+  }, []);
 
-  const handleSelectTab = useCallback((tab: AppTab) => {
+  useEffect(() => {
+    if (!pendingHealthAnchor) {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+  }, [activeTab, pendingHealthAnchor]);
+
+  const handleSelectTab = useCallback((tab: AppTab, anchor?: string) => {
+    setPendingHealthAnchor(tab === 'health' && anchor ? anchor : null);
     setActiveTab(tab);
+    if (typeof window !== 'undefined') {
+      const nextHash = `#${tab}`;
+      if (window.location.hash !== nextHash) {
+        window.history.pushState({ cadenceTab: tab }, '', nextHash);
+      }
+    }
+  }, []);
+
+  const handleClearHealthAnchor = useCallback(() => {
+    setPendingHealthAnchor(null);
   }, []);
 
   const handleOpenStrengthEvent = useCallback((event: CalendarEvent) => {
     setPendingStrengthEvent(event);
     setPendingExerciseId(null);
     setActiveTab('strength');
+    if (typeof window !== 'undefined' && window.location.hash !== '#strength') {
+      window.history.pushState({ cadenceTab: 'strength' }, '', '#strength');
+    }
   }, []);
 
   const handleClearStrengthInitial = useCallback(() => {
     setPendingStrengthEvent(null);
     setPendingExerciseId(null);
   }, []);
+
+  const handleOpenActivity = useCallback(
+    (activity: Activity, plannedEvent?: CalendarEvent | null) => {
+      setActiveActivityModal({
+        activityId: activity.id,
+        plannedEvent: plannedEvent ?? null,
+      });
+    },
+    []
+  );
+
+  const resolvedActivity = activeActivityModal
+    ? activities.find((a) => a.id === activeActivityModal.activityId) ?? null
+    : null;
 
   if (loading && !athlete) {
     return (
@@ -213,17 +270,21 @@ export function App() {
   return (
     <AppShell
       activeTab={activeTab}
-      onSelectTab={handleSelectTab}
+      onSelectTab={(tab) => handleSelectTab(tab)}
       onOpenSettings={() => setIsSettingsOpen(true)}
     >
       {activeTab === 'overview' && (
         <OverviewView
           onNavigateTab={handleSelectTab}
           onOpenStrengthEvent={handleOpenStrengthEvent}
+          onOpenActivity={handleOpenActivity}
         />
       )}
       {activeTab === 'planning' && (
-        <PlanningView onOpenStrengthEvent={handleOpenStrengthEvent} />
+        <PlanningView
+          onOpenStrengthEvent={handleOpenStrengthEvent}
+          onOpenActivity={handleOpenActivity}
+        />
       )}
       {activeTab === 'progress' && <ProgressView />}
       {activeTab === 'strength' && (
@@ -233,9 +294,23 @@ export function App() {
           onClearInitial={handleClearStrengthInitial}
         />
       )}
-      {activeTab === 'health' && <HealthCoachView />}
+      {activeTab === 'health' && (
+        <HealthCoachView
+          initialAnchor={pendingHealthAnchor}
+          onClearAnchor={handleClearHealthAnchor}
+        />
+      )}
 
       <SettingsModal isOpen={isSettingsOpen} onClose={() => setIsSettingsOpen(false)} />
+
+      {resolvedActivity && (
+        <ActivityDetailModal
+          key={resolvedActivity.id}
+          activity={resolvedActivity}
+          plannedEvent={activeActivityModal?.plannedEvent ?? null}
+          onClose={() => setActiveActivityModal(null)}
+        />
+      )}
     </AppShell>
   );
 }

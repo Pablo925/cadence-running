@@ -4,6 +4,7 @@ import {
   CheckCircle2,
   Dumbbell,
   Flag,
+  MessageSquare,
   Mountain,
   Play,
   Route,
@@ -13,6 +14,7 @@ import {
 } from 'lucide-react';
 import type { Activity, CalendarEvent, StrengthExercise } from '../../types/training';
 import { useTraining } from '../../context/TrainingContext';
+import { useModalBackClose } from '../../utils/useModalBackClose';
 import {
   daysBetween,
   formatCadenceLabel,
@@ -35,6 +37,7 @@ import {
   StructuredDescription,
 } from '../common/StructuredDescription';
 import { WorkoutProfileChart } from '../charts/WorkoutProfileChart';
+import { RacePaceSimulator } from '../progress/RacePaceSimulator';
 import '../../styles/planning.css';
 
 export interface WorkoutDetailModalProps {
@@ -43,6 +46,7 @@ export interface WorkoutDetailModalProps {
   completion?: EventCompletion | null;
   onClose: () => void;
   onOpenStrengthEvent?: (event: CalendarEvent) => void;
+  onOpenActivity?: (activity: Activity, plannedEvent?: CalendarEvent | null) => void;
 }
 
 function formatEventTime(dateStr?: string | null): string {
@@ -85,8 +89,11 @@ export function WorkoutDetailModal({
   completion = null,
   onClose,
   onOpenStrengthEvent,
+  onOpenActivity,
 }: WorkoutDetailModalProps) {
-  const { runSettings } = useTraining();
+  const { runSettings, activities } = useTraining();
+
+  useModalBackClose(true, onClose);
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -347,6 +354,13 @@ export function WorkoutDetailModal({
                   <WorkoutProfileChart segments={segments} />
                 </div>
               )}
+
+              <RacePaceSimulator
+                activities={activities}
+                runSettings={runSettings}
+                raceEvent={event}
+                compact
+              />
             </>
           )}
 
@@ -464,20 +478,6 @@ export function WorkoutDetailModal({
                 </div>
               </div>
 
-              {onOpenStrengthEvent && (
-                <div>
-                  <button
-                    type="button"
-                    className="btn btn-primary"
-                    style={{ width: '100%', minHeight: 46 }}
-                    onClick={handleOpenStrength}
-                  >
-                    <Play size={16} aria-hidden="true" />
-                    Ouvrir dans Renfo &amp; lancer le guide visuel
-                  </button>
-                </div>
-              )}
-
               {matchedStrengthExercises.length > 0 && (
                 <div>
                   <div className="card-kicker" style={{ marginBottom: 8 }}>
@@ -575,6 +575,50 @@ export function WorkoutDetailModal({
                   </span>
                 </div>
               </div>
+
+              {onOpenActivity && (
+                <div
+                  style={{
+                    display: 'flex',
+                    flexWrap: 'wrap',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    gap: 8,
+                    marginTop: 12,
+                    paddingTop: 10,
+                    borderTop: '1px solid var(--border)',
+                  }}
+                >
+                  {matchingActivity.feel == null && matchingActivity.icu_rpe == null ? (
+                    <span className="badge badge-warn">Ressenti à compléter</span>
+                  ) : (
+                    <span className="mono" style={{ fontSize: '0.79rem', color: 'var(--text-secondary)' }}>
+                      {matchingActivity.feel != null ? `Ressenti ${matchingActivity.feel}/5` : ''}
+                      {matchingActivity.feel != null && matchingActivity.icu_rpe != null ? ' · ' : ''}
+                      {matchingActivity.icu_rpe != null ? `RPE ${matchingActivity.icu_rpe}/10` : ''}
+                    </span>
+                  )}
+                  <button
+                    type="button"
+                    className={`btn btn-sm ${
+                      matchingActivity.feel == null && matchingActivity.icu_rpe == null
+                        ? 'btn-primary'
+                        : 'btn-secondary'
+                    }`}
+                    onClick={() => {
+                      const targetActivity = matchingActivity;
+                      const linkedEvent = isSyntheticCompletedOnly ? null : event;
+                      onClose();
+                      onOpenActivity(targetActivity, linkedEvent);
+                    }}
+                  >
+                    <MessageSquare size={14} aria-hidden="true" />
+                    {matchingActivity.feel == null && matchingActivity.icu_rpe == null
+                      ? 'Saisir mon ressenti & RPE'
+                      : 'Modifier ressenti & commentaires'}
+                  </button>
+                </div>
+              )}
             </div>
           )}
 
