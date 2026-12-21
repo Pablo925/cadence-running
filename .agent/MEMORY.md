@@ -30,26 +30,30 @@
   - Connexion & sync temps réel Intervals.icu (activités, calendrier, wellness, messages d'activité, feedback `feel`/`icu_rpe`/description).
   - 5 vues complètes : Accueil (bandeau semaine swipeable, Programme du jour, À venir), Planning (calendrier jour par jour + détail séance), Progression (courbes charge/allure/HR/zones + simulateur semi-marathon), Renfo (15 exercices guidés, focus Achille/ITB/anti-FHL, carte d'équilibre musculaire, logs unifiés), Santé & Coach (check-in structuré, biométrie HRV/FC repos/sommeil 30j).
   - Navigation mobile, thème clair/sombre avec `meta[name="theme-color"]` dynamique, PWA installable.
-  - Dernier commit `c7cc8b2` déployable sur `main` via GitHub Actions.
+- **Dernier état dépôt** : `7669510` (ajout mémoire partagée `.agent/`) après `c7cc8b2`, déployable sur `main` via GitHub Actions.
 - **Chantiers ouverts / À suivre** :
   - **Vidéos `.mp4` de renforcement** : l'infrastructure lecteur boucle + fallback WebP est prête, mais `public/exercises/` contient actuellement 15 `.webp` et `0` `.mp4` (`AVAILABLE_EXERCISE_VIDEOS` encore vide).
-  - **Évolutions UX/Data futures** : vérifier sur appareil réel (Pixel 11 Pro) le flush offline, le geste retour sur modales imbriquées et la lisibilité du simulateur semi-marathon.
+  - **Évolutions UX/Data futures** : vérifier sur appareil réel le flush offline, le geste retour sur modales imbriquées et la lisibilité du simulateur semi-marathon.
+  - **Refactoring & Perf optionnels** : découpage de code (`codeSplitting` / dynamic import) pour réduire le bundle principal (`> 500 kB`), nettoyage des warnings `oxlint` préexistants dans `src/context/TrainingContext.tsx` (React Compiler / `only-export-components`), et réutilisation de `src/utils/sessionMatching.ts` dans `PlanningView.tsx` si une boucle locale y subsiste.
 
 ## Pièges connus & Contraintes
 - **Service Worker (`public/sw.js`)** : ne **jamais** cacher `intervals.icu` ni les requêtes non-GET. Incrémenter `CACHE_NAME` (actuellement `cadence-run-v6`) lors de changements majeurs d'app shell ou d'icônes. Network-first pour `snapshot.json`, `manifest.webmanifest` et navigation.
 - **IDs de dégradés SVG** : éviter les IDs SVG dupliqués quand un composant icône (ex. `BrandMark`) est rendu simultanément sur desktop et mobile (bug corrigé dans `8f62e5f`).
 - **Thème & barre système Android** : `public/manifest.webmanifest` conserve la surface sombre (`#15181E`) pour la barre Android ; `TrainingContext.tsx` met à jour dynamiquement `<meta name="theme-color">` selon `light` (`#FFFFFF`) / `dark` (`#15181E`).
-- **Déduplication des séances de renfo** : utiliser les helpers de `src/utils/sessionMatching.ts` (`buildEventCompletionMap`, `buildUnifiedStrengthLogs`, `isStrengthEvent`) pour éviter les doubles coches entre événements planifiés et activités réalisées.
+- **Déduplication des séances & notes `[RENFO FAIT]`** : utiliser les helpers de `src/utils/sessionMatching.ts` (`buildEventCompletionMap`, `buildTodayAndUpcomingSummary`, `buildUnifiedStrengthLogs`, `isStrengthEvent`). Les événements `NOTE` préfixés `[RENFO FAIT]` ne doivent **jamais** matcher `isStrengthEvent()` et doivent être dédupliqués contre `completedStrengthLogs` du même jour. Dans `OverviewView`, filtrer « À venir » sur `dateIso > todayIso` et non réalisés, et garder les cartes terminées du jour compactes (sans `WorkoutProfileChart`, accessible dans `WorkoutDetailModal`).
+- **Parsing exercices de renfo (`workoutParser.ts`)** : l'expression générique `\bmollet\b` déclenchait des faux positifs sur les tournures négatives (ex. « sans charger le mollet ») — une garde retire ces mentions négatives avant le matching `gastroc-step-horizontal`. Les nouvelles planches WebP suivent le format `720×405` RGB (`#F7F6F2` + `#D9532F`) sans texte intégré.
 - **Règles TypeScript / Lint strictes** : `verbatimModuleSyntax: true`, `erasableSyntaxOnly: true`, `noUnusedLocals`, `noUnusedParameters`, `react/rules-of-hooks: error`, `react/only-export-components: warn`. Utiliser `import type` pour les imports de types.
-- **Confidentialité dépôt public** : ne jamais commiter `public/snapshot.json`, de clé API, d'ID athlète ou de données de santé personnelles.
+- **Confidentialité & aperçu local** : ne jamais commiter `public/snapshot.json`, de clé API, d'ID athlète ou de données personnelles/médicales. Lors d'un test visuel avec un `public/snapshot.json` synthétique temporaire sous `vite preview`, penser à supprimer `public/snapshot.json` **et** `dist/snapshot.json` après vérification.
 - **Optimisation médias** : `scripts/optimize_exercise_images.py` référence encore un ancien chemin d'artefacts absolu ; vérifier/paramétrer `ARTIFACT_DIR` avant de le relancer.
 
 ## Journal récent
-- `2026-12-21` (`c7cc8b2`) : Améliorations UX majeures (flush sync offline, feedback direct activités, nav mobile, renfo guidé, logs unifiés, `useModalBackClose`) et ajout du simulateur Semi-Marathon (`RacePaceSimulator`, `raceEstimator.ts`).
+- `2026-12-21` (`7669510`) : Ajout mémoire partagée `.agent/MEMORY.md`, règle `always_on` et workflow `/sync-memory`.
+- `2026-12-21` (`c7cc8b2`) : Améliorations UX majeures (flush sync offline, feedback direct activités, nav mobile, renfo guidé, logs unifiés, `useModalBackClose`) et simulateur Semi-Marathon (`RacePaceSimulator`, `raceEstimator.ts`).
 - `2026-12-20` (`9054428`) : Support lecteur vidéo en boucle avec fallback WebP pour les exercices de renforcement (`exerciseAssets.ts`).
 - `2026-12-20` (`979f592`) : Bandeau semaine de l'accueil swipeable horizontalement (semaines passées et futures).
 - `2026-12-20` (`28c769d`) : Allègement de `OverviewView` et formatage propre des notes/protocoles coach.
 - `2026-12-19` (`fc2d4e9`) : Bandeau semaine façon Runna, calendrier planning jour par jour et déduplication des coches renfo.
 - `2026-12-19` (`8f62e5f`) : Fix des IDs de dégradés SVG dupliqués dans `BrandMark` sur la topbar mobile.
 - `2026-12-19` (`047397c`) : Refonte de l'icône Cadence (Track-C adaptative) et `short_name` épuré.
-- `2026-12-18` (`fd7bfe3`) : Ajout des consignes anti-FHL/varus et des exercices guidés *Short Foot* et *Ankle Eversion* (15 planches au total).
+- `2026-12-18` (`fd7bfe3`) : Consignes anti-FHL/varus, garde regex négative dans `workoutParser.ts` et ajout des exercices illustrés *Short Foot* et *Ankle Eversion* (15 planches `720×405` WebP, routine réhab `24 min`, texte accueil `App.tsx`).
+- `2026-12-16` (`32d5c59`) : Création de `src/utils/sessionMatching.ts`, section « Aujourd'hui · Programme du jour » dans `OverviewView.tsx`, exclusion des séances terminées dans « À venir » et `StrengthView.tsx`, styles `.overview-today-*` / `.overview-rest-*` dans `planning.css`.
