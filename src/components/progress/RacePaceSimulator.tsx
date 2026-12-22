@@ -112,16 +112,14 @@ export function RacePaceSimulator({
           <div>
             <div className="card-kicker" style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
               <Sparkles size={13} aria-hidden="true" />
-              Temps atteignable estimé (forme actuelle)
+              Estimation actuelle
             </div>
             {estimate.hasEstimate && estimate.lowSecs !== null && estimate.highSecs !== null ? (
               <div className="race-sim-estimate-range mono">
                 {formatRaceTime(estimate.lowSecs)} – {formatRaceTime(estimate.highSecs)}
               </div>
             ) : (
-              <div className="race-sim-estimate-empty">
-                En attente de sorties pour estimer ta forme actuelle
-              </div>
+              <div className="race-sim-estimate-empty">Données insuffisantes</div>
             )}
           </div>
           <span className={confidenceMeta.badgeClass}>
@@ -129,11 +127,9 @@ export function RacePaceSimulator({
           </span>
         </div>
 
-        <p className="race-sim-estimate-note">
-          {estimate.hasEstimate
-            ? `${estimate.sourceSummary} — à affiner au fil des sorties longues et du Test J-14.`
-            : 'Le simulateur d’allures et de passages ci-dessous reste disponible immédiatement.'}
-        </p>
+        {estimate.hasEstimate && (
+          <p className="race-sim-estimate-note">{estimate.sourceSummary}</p>
+        )}
 
         {estimate.hasEstimate && estimate.midSecs !== null && (
           <div className="race-sim-estimate-meta">
@@ -152,7 +148,7 @@ export function RacePaceSimulator({
               className="btn btn-ghost btn-sm"
               onClick={() => handleSetTarget(estimate.midSecs!)}
             >
-              Utiliser l&apos;estimation ({formatRaceTime(estimate.midSecs)})
+              Appliquer {formatRaceTime(estimate.midSecs)}
             </button>
           </div>
         )}
@@ -226,10 +222,7 @@ export function RacePaceSimulator({
         {isAmbitious && (
           <div className="notice-banner is-warn" role="status">
             <AlertTriangle size={16} style={{ flexShrink: 0, marginTop: 1 }} aria-hidden="true" />
-            <span>
-              Objectif ambitieux par rapport à ton estimation actuelle — à revalider au Test J-14 et
-              selon la tolérance du tendon d&apos;Achille.
-            </span>
+            <span>Ambitieux vs estimation — à valider au Test J-14.</span>
           </div>
         )}
 
@@ -255,8 +248,7 @@ export function RacePaceSimulator({
 
         {strategy === 'negative' && splits.length > 1 && (
           <p className="race-sim-strategy-note">
-            Départ prudent (+5 s/km sur 0–5 km) pour ménager le tendon d&apos;Achille avant
-            d&apos;accélérer progressivement jusqu&apos;à l&apos;arrivée.
+            Départ +5 s/km (0–5 km) pour ménager l&apos;Achille.
           </p>
         )}
       </div>
@@ -266,7 +258,7 @@ export function RacePaceSimulator({
         <div className="race-sim-cadence-head">
           <span className="race-sim-cadence-title">
             <Footprints size={15} aria-hidden="true" />
-            Cadence 30j &amp; Foulée requise
+            Cadence &amp; Foulée
           </span>
           <span
             className={`badge ${
@@ -278,32 +270,32 @@ export function RacePaceSimulator({
             }`}
           >
             {cadenceProj.isDefaultCadence
-              ? 'Estimation 168 spm par défaut'
+              ? 'Défaut 168 spm'
               : cadenceProj.cadenceStatus === 'in_target'
-                ? 'Dans la cible (166–170)'
+                ? 'Dans cible'
                 : cadenceProj.cadenceStatus === 'below'
-                  ? 'Sous la cible (166–170)'
-                  : 'Au-dessus de 170 spm'}
+                  ? 'Sous cible'
+                  : '> 170 spm'}
           </span>
         </div>
 
         <div className="race-sim-cadence-grid">
           <div className="race-sim-cadence-stat">
             <span className="race-sim-cadence-label">
-              {cadenceProj.isDefaultCadence ? 'Cadence de référence' : 'Cadence moy. 30j'}
+              {cadenceProj.isDefaultCadence ? 'Cadence réf.' : 'Cadence 30j'}
             </span>
             <span className="race-sim-cadence-val mono">
               {cadenceProj.effectiveCadence} spm
             </span>
             <span className="race-sim-cadence-sub">
               {cadenceProj.isDefaultCadence
-                ? 'Aucune mesure 30j (défaut)'
-                : `${cadenceProj.cadenceSamplesCount} sortie${cadenceProj.cadenceSamplesCount > 1 ? 's' : ''} · cible 166–170 spm`}
+                ? 'Aucune mesure 30j'
+                : `${cadenceProj.cadenceSamplesCount} sortie${cadenceProj.cadenceSamplesCount > 1 ? 's' : ''} · cible 166–170`}
             </span>
           </div>
 
           <div className="race-sim-cadence-stat">
-            <span className="race-sim-cadence-label">Foulée requise à cette allure</span>
+            <span className="race-sim-cadence-label">Foulée requise</span>
             <span className="race-sim-cadence-val mono">
               {cadenceProj.requiredStrideM.toFixed(2).replace('.', ',')} m
             </span>
@@ -312,16 +304,14 @@ export function RacePaceSimulator({
                 ? `Moy. 30j : ${cadenceProj.avgStride30d.toFixed(2).replace('.', ',')} m (${
                     cadenceProj.strideDeltaCm != null && cadenceProj.strideDeltaCm > 0 ? '+' : ''
                   }${cadenceProj.strideDeltaCm ?? 0} cm)`
-                : 'À comparer à ta foulée HRM-Pro'}
+                : '—'}
             </span>
           </div>
         </div>
 
         {cadenceProj.cadenceStatus === 'below' && (
           <p className="race-sim-strategy-note" style={{ color: 'var(--status-warn)' }}>
-            Ta cadence moyenne 30j est sous 166 spm : augmenter légèrement la fréquence (vers
-            166–170 spm) réduit l&apos;allongement de foulée et limite la charge sur le tendon
-            d&apos;Achille droit.
+            Sous 166 spm : monter vers 166–170 allège l&apos;Achille.
           </p>
         )}
       </div>

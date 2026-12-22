@@ -245,12 +245,7 @@ export function StrengthView({
     <section className="view-stack">
       {/* Header */}
       <header className="view-header">
-        <div>
-          <h1>Renforcement & Biomécanique Coureur</h1>
-          <p className="view-subtitle">
-            HSR Achille, essuie-glace &amp; 5 chaînes du coureur.
-          </p>
-        </div>
+        <h1>Renforcement</h1>
 
         <div className="segmented" role="tablist" aria-label="Sous-onglets renforcement">
           <button
@@ -260,7 +255,7 @@ export function StrengthView({
             className={`segmented-btn ${activeTab === 'programs' ? 'is-active' : ''}`}
             onClick={() => setActiveTab('programs')}
           >
-            Programmes & Séance du plan
+            Programmes
           </button>
           <button
             type="button"
@@ -269,7 +264,7 @@ export function StrengthView({
             className={`segmented-btn ${activeTab === 'guide' ? 'is-active' : ''}`}
             onClick={() => setActiveTab('guide')}
           >
-            Guide Visuel ({STRENGTH_EXERCISES.length} exercices illustrés)
+            Exercices ({STRENGTH_EXERCISES.length})
           </button>
           <button
             type="button"
@@ -278,7 +273,7 @@ export function StrengthView({
             className={`segmented-btn ${activeTab === 'balance' ? 'is-active' : ''}`}
             onClick={() => setActiveTab('balance')}
           >
-            Équilibre Musculaire
+            Équilibre
           </button>
         </div>
       </header>
@@ -308,15 +303,8 @@ export function StrengthView({
                   )}
                 </div>
                 <h2 className="strength-plan-title">
-                  {nextStrengthEvent
-                    ? nextStrengthEvent.name
-                    : 'Aucune séance WeightTraining planifiée prochainement'}
+                  {nextStrengthEvent ? nextStrengthEvent.name : 'Aucun renfo planifié'}
                 </h2>
-                {!nextStrengthEvent && (
-                  <p className="strength-plan-desc">
-                    Tu peux lancer à tout moment une routine structurée ci-dessous.
-                  </p>
-                )}
               </div>
 
               {nextStrengthEvent && (
@@ -327,7 +315,7 @@ export function StrengthView({
                     onClick={launchNextPlanSession}
                   >
                     <Play size={16} />
-                    Lancer la séance du plan en mode guidé
+                    Lancer
                   </button>
                   <button
                     type="button"
@@ -335,9 +323,7 @@ export function StrengthView({
                     onClick={() => setEnrichPlanWithCircuit((v) => !v)}
                   >
                     <Plus size={14} />
-                    {enrichPlanWithCircuit
-                      ? 'Circuit Complet Coureur ajouté'
-                      : 'Compléter avec Circuit Complet Coureur'}
+                    {enrichPlanWithCircuit ? 'Circuit complet ajouté' : '+ Circuit complet'}
                   </button>
                 </div>
               )}
@@ -374,7 +360,7 @@ export function StrengthView({
                 >
                   <span className="strength-protocol-toggle-left">
                     <FileText size={15} aria-hidden="true" />
-                    Consignes du protocole
+                    Protocole
                   </span>
                   {showProtocolDetails ? (
                     <ChevronUp size={16} aria-hidden="true" />
@@ -394,10 +380,7 @@ export function StrengthView({
           {/* 4 Structured Routines */}
           <div>
             <div className="strength-section-head">
-              <h2>Routines structurées ({STRENGTH_ROUTINES.length})</h2>
-              <span className="strength-section-note">
-                Matériel maison : sac 5–10 kg, haltères 2×5 kg, step 10 cm, mini-band, mur & tapis
-              </span>
+              <h2>Routines ({STRENGTH_ROUTINES.length})</h2>
             </div>
 
             <div className="grid-2">
@@ -420,8 +403,6 @@ export function StrengthView({
                         <p className="strength-routine-sub">{routine.subtitle}</p>
                       </div>
                     </div>
-
-                    <p className="strength-routine-desc">{routine.description}</p>
 
                     <ul className="strength-routine-list">
                       {routine.exercises.map((item) => {
@@ -452,7 +433,7 @@ export function StrengthView({
                         onClick={() => launchRoutine(routine)}
                       >
                         <Play size={15} />
-                        Démarrer en mode guidé
+                        Démarrer
                       </button>
                     </div>
                   </article>
@@ -464,17 +445,11 @@ export function StrengthView({
           {/* Completed Strength Logs History */}
           <div className="card">
             <div className="card-header">
-              <div>
-                <span className="card-kicker">Suivi récent</span>
-                <h3 className="card-title">Séances validées ({unifiedStrengthLogs.length})</h3>
-              </div>
+              <h3 className="card-title">Séances validées ({unifiedStrengthLogs.length})</h3>
             </div>
 
             {unifiedStrengthLogs.length === 0 ? (
-              <p className="strength-empty-note">
-                Aucune séance de renforcement encore enregistrée ici. Lance une routine guidée pour
-                valider tes séries et synchroniser ton suivi avec Intervals.icu.
-              </p>
+              <p className="strength-empty-note">Aucune séance enregistrée.</p>
             ) : (
               <div className="strength-log-list">
                 {unifiedStrengthLogs.slice(0, 6).map((log) => {
@@ -538,7 +513,7 @@ export function StrengthView({
                   className="input strength-search-input"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder="Rechercher un exercice, matériel (step, sac, bande) ou zone..."
+                  placeholder="Rechercher…"
                   aria-label="Rechercher un exercice"
                 />
               </div>
@@ -557,7 +532,7 @@ export function StrengthView({
                   onClick={() => setPriorityFilter('core_rehab')}
                 >
                   <Flame size={14} />
-                  Focus Réhab Achille / Essuie-glace
+                  Réhab
                 </button>
                 <button
                   type="button"
@@ -577,7 +552,7 @@ export function StrengthView({
                 onClick={() => setGroupFilter('all')}
               >
                 <Layers size={14} />
-                Toutes les zones
+                Toutes
               </button>
               {MUSCLE_GROUP_ORDER.map((group) => (
                 <button
@@ -595,7 +570,7 @@ export function StrengthView({
           {filteredExercises.length === 0 ? (
             <div className="card" style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: 10 }}>
               <p className="strength-empty-note" style={{ margin: 0 }}>
-                Aucun exercice ne correspond à ces filtres. Réinitialise la recherche ou la zone sélectionnée.
+                Aucun résultat.
               </p>
               <button
                 type="button"
@@ -606,7 +581,7 @@ export function StrengthView({
                   setPriorityFilter('all');
                 }}
               >
-                Réinitialiser les filtres
+                Réinitialiser
               </button>
             </div>
           ) : (
@@ -618,7 +593,7 @@ export function StrengthView({
                     <div className="strength-ex-card-top">
                       <div className="strength-ex-badges">
                         <span className={`badge ${isRehab ? 'badge-accent' : 'badge-strength'}`}>
-                          {isRehab ? 'Focus Réhab Achille / ITB' : 'Chaîne Coureur'}
+                          {isRehab ? 'Réhab' : 'Chaîne Coureur'}
                         </span>
                         <span className="badge">
                           {MUSCLE_GROUP_META[ex.muscleGroup].shortLabel}
@@ -645,7 +620,7 @@ export function StrengthView({
                         onClick={() => openExerciseDetail(ex)}
                       >
                         <Eye size={14} />
-                        Fiche & Consignes
+                        Fiche
                       </button>
                       <button
                         type="button"
@@ -699,9 +674,7 @@ export function StrengthView({
                       detailExercise.priority === 'core_rehab' ? 'badge-accent' : 'badge-strength'
                     }`}
                   >
-                    {detailExercise.priority === 'core_rehab'
-                      ? 'Focus Réhab Achille / ITB'
-                      : 'Chaîne Coureur'}
+                    {detailExercise.priority === 'core_rehab' ? 'Réhab' : 'Chaîne Coureur'}
                   </span>
                   <span className="badge">
                     {MUSCLE_GROUP_META[detailExercise.muscleGroup].label}
@@ -787,7 +760,7 @@ export function StrengthView({
                 onClick={() => launchSingleExercise(detailExercise)}
               >
                 <Play size={15} />
-                Lancer en mode guidé
+                Démarrer
               </button>
             </div>
           </div>

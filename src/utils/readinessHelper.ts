@@ -85,7 +85,7 @@ export function analyzeReadiness(
       badgeClass: 'badge',
       pillClass: '',
       colorVar: 'var(--text-muted)',
-      advice: 'Synchronise ton suivi Wellness pour analyser ta forme et ta récupération.',
+      advice: 'Synchronise ton suivi Wellness.',
       gaugePct: 50,
       rampSummary,
     };
@@ -108,8 +108,7 @@ export function analyzeReadiness(
       badgeClass: 'badge badge-alert',
       pillClass: 'is-alert',
       colorVar: 'var(--status-alert)',
-      advice:
-        "Charge élevée : privilégie un footing souple Z2, veille au sommeil et reste vigilant sur le tendon d'Achille.",
+      advice: 'Charge élevée : privilégie Z2 et vigilance Achille.',
       gaugePct,
       rampSummary,
     };
@@ -129,8 +128,7 @@ export function analyzeReadiness(
       badgeClass: 'badge badge-ok',
       pillClass: 'is-ok',
       colorVar: 'var(--zone-z2)',
-      advice:
-        'Zone idéale de construction : la charge stimule tes progrès sans excès, surveille la raideur matinale.',
+      advice: 'Charge productive — surveille la raideur matinale.',
       gaugePct,
       rampSummary,
     };
@@ -150,8 +148,7 @@ export function analyzeReadiness(
       badgeClass: 'badge badge-ok',
       pillClass: 'is-ok',
       colorVar: 'var(--status-ok)',
-      advice:
-        'Bon équilibre entre entraînement et récupération : feu vert pour ta prochaine séance clé.',
+      advice: 'Bon équilibre — feu vert pour ta séance clé.',
       gaugePct,
       rampSummary,
     };
@@ -171,8 +168,7 @@ export function analyzeReadiness(
       badgeClass: 'badge badge-ok',
       pillClass: 'is-ok',
       colorVar: 'var(--status-ok)',
-      advice:
-        'Excellente fraîcheur disponible — zone idéale pour performer le jour du Semi-Marathon.',
+      advice: 'Excellente fraîcheur — zone cible course.',
       gaugePct,
       rampSummary,
     };
@@ -191,8 +187,7 @@ export function analyzeReadiness(
     badgeClass: 'badge badge-warn',
     pillClass: 'is-warn',
     colorVar: 'var(--status-warn)',
-    advice:
-      "Très peu de fatigue récente : reprise progressive recommandée sans sauter d'étape.",
+    advice: 'Peu de fatigue récente : reprise progressive.',
     gaugePct,
     rampSummary,
   };

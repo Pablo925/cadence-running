@@ -167,11 +167,8 @@ export function MuscleBalanceMap({
       <div className="fitness-left-col">
         <div className="card fitness-ring-card">
           <div className="card-header">
-            <div>
-              <span className="card-kicker">Synthèse 7 jours · 5 chaînes</span>
-              <h3 className="card-title">Tableau d’équilibre musculaire</h3>
-            </div>
-            <span className="badge badge-accent">Focus Achille & ITB</span>
+            <h3 className="card-title">Équilibre (7 j)</h3>
+            <span className="badge badge-accent">Achille &amp; ITB</span>
           </div>
 
           <div className="fitness-ring-hero">
@@ -209,21 +206,15 @@ export function MuscleBalanceMap({
             </div>
 
             <div className="fitness-ring-stats">
-              <div className="fitness-ring-headline">
-                {weeklySummary.donePct}% couvert cette semaine
-              </div>
-              <p className="fitness-ring-caption">
-                Sélectionne une chaîne ci-dessous pour inspecter son rôle biomécanique et les exercices associés.
-              </p>
               <div className="fitness-ring-pills">
                 <span className="badge badge-ok">
                   <CheckCircle2 size={12} />
-                  {weeklySummary.totalDone} expositions faites
+                  {weeklySummary.totalDone} faites
                 </span>
                 {weeklySummary.totalPlanned > 0 && (
                   <span className="badge badge-strength">
                     <Calendar size={12} />
-                    +{weeklySummary.totalPlanned} prévues (7j)
+                    +{weeklySummary.totalPlanned} prévues
                   </span>
                 )}
               </div>
@@ -256,12 +247,12 @@ export function MuscleBalanceMap({
                   <span className="fitness-chain-name-group">
                     <span className="fitness-chain-name">{meta.shortLabel}</span>
                     <span className={`badge ${isRehab ? 'badge-accent' : 'badge-strength'}`}>
-                      {isRehab ? 'Priorité réhab' : 'Complément'}
+                      {isRehab ? 'Réhab' : 'Complément'}
                     </span>
                   </span>
                   <span className="fitness-chain-count">
                     {stat.completed7d}
-                    {stat.planned7d > 0 ? ` + ${stat.planned7d} prévu` : ''} / {stat.target} cible hebdo
+                    {stat.planned7d > 0 ? ` + ${stat.planned7d}` : ''} / {stat.target}/sem
                   </span>
                 </div>
 
@@ -282,19 +273,16 @@ export function MuscleBalanceMap({
       <div className="fitness-right-col">
         <div className="card balance-detail-card">
           <div className="card-header">
-            <div>
-              <span className="card-kicker">Chaîne sélectionnée</span>
-              <h3 className="card-title">{selectedMeta.label}</h3>
-            </div>
+            <h3 className="card-title">{selectedMeta.label}</h3>
             <div className="balance-stat-pills">
               <span className="badge badge-ok">
                 <CheckCircle2 size={12} />
-                {selectedStats.completed7d} / {selectedStats.target} hebdo
+                {selectedStats.completed7d}/{selectedStats.target}/sem
               </span>
               {selectedStats.planned7d > 0 && (
                 <span className="badge badge-strength">
                   <Calendar size={12} />
-                  +{selectedStats.planned7d} prévu
+                  +{selectedStats.planned7d}
                 </span>
               )}
             </div>
@@ -326,7 +314,7 @@ export function MuscleBalanceMap({
                     <div className="fitness-ex-title">
                       <span>{ex.shortName}</span>
                       <span className={`badge ${isPrimary ? 'badge-accent' : ''}`}>
-                        {isPrimary ? 'Cible directe' : 'Secondaire'}
+                        {isPrimary ? 'Direct' : 'Secondaire'}
                       </span>
                     </div>
                     <span className="fitness-ex-meta mono">

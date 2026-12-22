@@ -531,7 +531,7 @@ export function GuidedWorkoutModal({
               <span className="mono guided-step-counter">
                 {showFinishStep
                   ? 'Bilan'
-                  : `Exercice ${currentIndex + 1} / ${resolvedEntries.length}`}
+                  : `${currentIndex + 1}/${resolvedEntries.length}`}
               </span>
             </div>
             <h2 className="card-title">{showFinishStep ? 'Clôturer la séance' : currentEx.name}</h2>
@@ -549,7 +549,7 @@ export function GuidedWorkoutModal({
             <div className="guided-confirm-msg">
               <AlertTriangle size={16} aria-hidden="true" />
               <span>
-                Quitter sans enregistrer ? {totalSetsCompleted} série{totalSetsCompleted > 1 ? 's' : ''} cochée{totalSetsCompleted > 1 ? 's' : ''} seront perdues.
+                Quitter sans enregistrer ? {totalSetsCompleted} série{totalSetsCompleted > 1 ? 's' : ''} perdue{totalSetsCompleted > 1 ? 's' : ''}.
               </span>
             </div>
             <div className="guided-confirm-actions">
@@ -558,7 +558,7 @@ export function GuidedWorkoutModal({
                 className="btn btn-secondary btn-sm"
                 onClick={() => setConfirmClose(false)}
               >
-                Continuer la séance
+                Continuer
               </button>
               <button
                 type="button"
@@ -619,7 +619,7 @@ export function GuidedWorkoutModal({
                       onClick={toggleMetronome}
                     >
                       {metronome.running ? <Pause size={15} /> : <Play size={15} />}
-                      {metronome.running ? 'Pause' : 'Lancer tempo'}
+                      {metronome.running ? 'Pause' : 'Tempo'}
                     </button>
                     <button
                       type="button"
@@ -731,9 +731,9 @@ export function GuidedWorkoutModal({
                 <div className="card-subtle guided-rest-box">
                   <div className="guided-box-header">
                     <div>
-                      <span className="card-kicker">Récupération entre séries</span>
+                      <span className="card-kicker">Repos</span>
                       <div className="guided-rest-display mono">
-                        {restSecondsLeft > 0 ? `${restSecondsLeft}s` : `Prêt (${currentEx.restSec}s)`}
+                        {restSecondsLeft > 0 ? `${restSecondsLeft}s` : `${currentEx.restSec}s`}
                       </div>
                     </div>
                     <button
@@ -789,7 +789,7 @@ export function GuidedWorkoutModal({
                         onClick={() => startRestTimer(currentEx.restSec)}
                       >
                         <Timer size={14} />
-                        Repos {currentEx.restSec}s
+                        {currentEx.restSec}s
                       </button>
                       {currentEx.restSec !== 45 && (
                         <button
@@ -797,7 +797,7 @@ export function GuidedWorkoutModal({
                           className="btn btn-ghost btn-sm"
                           onClick={() => startRestTimer(45)}
                         >
-                          Repos 45s
+                          45s
                         </button>
                       )}
                     </div>
@@ -843,15 +843,14 @@ export function GuidedWorkoutModal({
               <div className="card-subtle">
                 <span className="card-kicker">Récapitulatif</span>
                 <p className="guided-finish-summary">
-                  <strong className="mono">{totalSetsCompleted}/{totalSetsPlanned}</strong> séries
-                  cochées sur <strong className="mono">{resolvedEntries.length}</strong> exercices.
+                  <strong className="mono">{totalSetsCompleted}/{totalSetsPlanned}</strong> séries ·{' '}
+                  <strong className="mono">{resolvedEntries.length}</strong> exos
                 </p>
               </div>
 
               <div className="field-group">
                 <label className="field-label">
-                  Gêne ressentie pendant la séance (Achille / Genou / TFL) :{' '}
-                  <strong className="mono">{painScore}/10</strong>
+                  Gêne (0–10) : <strong className="mono">{painScore}/10</strong>
                 </label>
                 <div className="guided-pain-scale" role="radiogroup" aria-label="Gêne ressentie de 0 à 10">
                   {Array.from({ length: 11 }, (_, n) => (
@@ -881,14 +880,14 @@ export function GuidedWorkoutModal({
 
               <div className="field-group">
                 <label className="field-label" htmlFor="strength-session-notes">
-                  Notes de séance (optionnel)
+                  Notes
                 </label>
                 <textarea
                   id="strength-session-notes"
                   className="textarea"
                   value={notes}
                   onChange={(e) => setNotes(e.target.value)}
-                  placeholder="Ex : sac à dos 7 kg, bonne tolérance sur le step 10 cm, élastique moyen..."
+                  placeholder="Charge, sensations…"
                 />
               </div>
 
@@ -928,7 +927,7 @@ export function GuidedWorkoutModal({
                     className="btn btn-primary"
                     onClick={() => selectExercise(currentIndex + 1)}
                   >
-                    Exercice suivant
+                    Suivant
                     <ChevronRight size={16} />
                   </button>
                 ) : (
@@ -937,7 +936,7 @@ export function GuidedWorkoutModal({
                     className="btn btn-primary"
                     onClick={() => setShowFinishStep(true)}
                   >
-                    Terminer la séance
+                    Terminer
                     <Check size={16} />
                   </button>
                 )}
@@ -952,7 +951,7 @@ export function GuidedWorkoutModal({
                 disabled={isSaving}
               >
                 <ChevronLeft size={16} />
-                Revenir aux exercices
+                Retour
               </button>
               <button
                 type="button"
@@ -961,7 +960,7 @@ export function GuidedWorkoutModal({
                 disabled={isSaving}
               >
                 <CheckCircle2 size={16} />
-                {isSaving ? 'Synchronisation...' : 'Valider la séance & synchroniser'}
+                {isSaving ? 'Envoi…' : 'Valider'}
               </button>
             </>
           )}

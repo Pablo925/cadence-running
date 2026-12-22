@@ -7,13 +7,10 @@ import {
   ChevronLeft,
   ChevronRight,
   Clock,
-  FileText,
   HeartPulse,
   MessageSquarePlus,
   Moon,
   RefreshCw,
-  ShieldAlert,
-  Sparkles,
 } from 'lucide-react';
 import { useTraining } from '../context/TrainingContext';
 import type {
@@ -79,7 +76,7 @@ function getPainStatus(score: number | null): PainStatusInfo {
   if (score === null) {
     return {
       tier: 'unset',
-      label: 'Non évalué',
+      label: '—',
       badgeClass: 'badge',
       color: 'var(--border-strong)',
     };
@@ -87,7 +84,7 @@ function getPainStatus(score: number | null): PainStatusInfo {
   if (score < 2) {
     return {
       tier: 'ok',
-      label: '0–1 Serein',
+      label: 'Serein',
       badgeClass: 'badge-ok',
       color: 'var(--status-ok)',
     };
@@ -95,14 +92,14 @@ function getPainStatus(score: number | null): PainStatusInfo {
   if (score < 4) {
     return {
       tier: 'warn',
-      label: '2–3 Seuil HSR toléré',
+      label: 'Seuil HSR',
       badgeClass: 'badge-warn',
       color: 'var(--status-warn)',
     };
   }
   return {
     tier: 'alert',
-    label: '4+ Alerte surcharge',
+    label: 'Alerte',
     badgeClass: 'badge-alert',
     color: 'var(--status-alert)',
   };
@@ -233,9 +230,7 @@ export function HealthCoachView({ initialAnchor, onClearAnchor }: HealthCoachVie
     athlete,
     wellness,
     events,
-    syncMode,
     isSyncing,
-    hasPendingLocalChanges,
     submitCheckin,
     addCoachNote,
   } = useTraining();
@@ -343,7 +338,7 @@ export function HealthCoachView({ initialAnchor, onClearAnchor }: HealthCoachVie
     if (!hasAnyInput) {
       setCheckinFeedback({
         tone: 'warn',
-        message: "Renseigne au moins un indicateur ou une note avant d'enregistrer.",
+        message: 'Renseigne au moins un indicateur ou une note.',
       });
       return;
     }
@@ -706,7 +701,7 @@ export function HealthCoachView({ initialAnchor, onClearAnchor }: HealthCoachVie
         kind: 'wellness',
         dateIso: entry.id,
         title: hasTendonMeta ? 'Check-in Tendon & Forme' : 'Note bien-être',
-        body: meta.freeNotes || 'Check-in chiffré sans commentaire libre.',
+        body: meta.freeNotes || '',
         achillesPain: meta.achillesPain,
         itbPain: meta.itbPain,
         morningStiffness: meta.morningStiffness,
@@ -805,37 +800,19 @@ export function HealthCoachView({ initialAnchor, onClearAnchor }: HealthCoachVie
   return (
     <div className="view-stack health-view">
       {/* Header */}
-      <header className="view-header">
-        <div>
-          <h1>Santé &amp; Coach</h1>
-          <p className="view-subtitle">
-            Check-in Achille / Essuie-glace, récupération et journal partagé avec ton coach
-          </p>
-        </div>
-        <div className="health-header-badges">
-          <span className={`badge ${syncMode === 'live' ? 'badge-ok' : 'badge-warn'}`}>
-            {syncMode === 'live' ? 'Synchro Live Intervals.icu' : 'Mode Aperçu local'}
-          </span>
-          {hasPendingLocalChanges && (
-            <span className="badge badge-warn">Modifications locales en attente</span>
-          )}
-        </div>
-      </header>
+      <h1 className="sr-only">Santé &amp; Coach</h1>
 
       {/* Top Grid: Quick Check-in + 30d Health Trends */}
       <div className="health-top-grid">
         {/* Check-in Quotidien Rapide */}
         <section className="card checkin-card" aria-labelledby="checkin-heading">
           <div className="card-header" style={{ marginBottom: 0 }}>
-            <div>
-              <div className="card-kicker">Routine quotidienne · Pixel 11 Pro</div>
-              <h2 id="checkin-heading" className="card-title" style={{ marginTop: 3 }}>
-                Check-in Quotidien Rapide
-              </h2>
-            </div>
-            <span className={`badge ${hasExistingForDate ? 'badge-accent' : ''}`}>
-              {hasExistingForDate ? 'Entrée existante' : 'Nouveau check-in'}
-            </span>
+            <h2 id="checkin-heading" className="card-title">
+              Check-in
+            </h2>
+            {hasExistingForDate && (
+              <span className="badge badge-accent">Déjà saisi</span>
+            )}
           </div>
 
           <form onSubmit={(e) => void handleCheckinSubmit(e)} className="checkin-card">
@@ -891,32 +868,27 @@ export function HealthCoachView({ initialAnchor, onClearAnchor }: HealthCoachVie
             {/* Quick 1-tap All-Clear + Tactile Pain Pips (0–10) */}
             <div className="pain-sliders-stack">
               <div className="checkin-quick-row">
-                <span style={{ fontSize: '0.78rem', color: 'var(--text-secondary)' }}>
-                  Évaluation tendon &amp; genou (optionnelle si note libre)
-                </span>
                 <button
                   type="button"
                   className="btn btn-secondary btn-sm checkin-all-clear-btn"
+                  title="Achille 0/10 · TFL 0/10 · Matin OK"
                   onClick={handleQuickAllClear}
                 >
                   <CheckCircle2 size={14} aria-hidden="true" />
-                  Tout RAS (0/10 · Matin OK)
+                  Tout RAS
                 </button>
               </div>
 
               {/* Achilles Pips */}
               <div className={`pain-slider-card is-${achillesStatus.tier}`}>
                 <div className="pain-slider-top">
-                  <div>
-                    <span className="pain-slider-title">Tendon d&apos;Achille droit</span>
-                    <p className="pain-slider-sub">
-                      Gêne à la marche, au réveil ou pendant le footing (re-cliquer pour effacer)
-                    </p>
-                  </div>
+                  <span className="pain-slider-title">Achille droit</span>
                   <div className="pain-slider-readout">
-                    <span className={`badge ${achillesStatus.badgeClass}`}>
-                      {achillesStatus.label}
-                    </span>
+                    {achillesPain !== null && (
+                      <span className={`badge ${achillesStatus.badgeClass}`}>
+                        {achillesStatus.label}
+                      </span>
+                    )}
                     <span className={`pain-score-value is-${achillesStatus.tier}`}>
                       {achillesPain !== null ? `${achillesPain}/10` : '—'}
                     </span>
@@ -949,14 +921,11 @@ export function HealthCoachView({ initialAnchor, onClearAnchor }: HealthCoachVie
               {/* ITB / TFL Pips */}
               <div className={`pain-slider-card is-${itbStatus.tier}`}>
                 <div className="pain-slider-top">
-                  <div>
-                    <span className="pain-slider-title">Essuie-glace / Genou TFL droit</span>
-                    <p className="pain-slider-sub">
-                      Sensibilité face externe du genou / bandelette ilio-tibiale
-                    </p>
-                  </div>
+                  <span className="pain-slider-title">Genou / TFL droit</span>
                   <div className="pain-slider-readout">
-                    <span className={`badge ${itbStatus.badgeClass}`}>{itbStatus.label}</span>
+                    {itbPain !== null && (
+                      <span className={`badge ${itbStatus.badgeClass}`}>{itbStatus.label}</span>
+                    )}
                     <span className={`pain-score-value is-${itbStatus.tier}`}>
                       {itbPain !== null ? `${itbPain}/10` : '—'}
                     </span>
@@ -993,16 +962,25 @@ export function HealthCoachView({ initialAnchor, onClearAnchor }: HealthCoachVie
 
             {/* Morning Stiffness Segmented Control */}
             <div className="field-group">
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
-                <span className="field-label">Raideur matinale au réveil (premiers pas)</span>
-                <button
-                  type="button"
-                  className="wellness-metric-clear"
-                  disabled={morningStiffness === null}
-                  onClick={() => setMorningStiffness(null)}
-                >
-                  {morningStiffness === null ? 'Non renseigné' : 'Effacer (—)'}
-                </button>
+              <div
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: 8,
+                  minHeight: 24,
+                }}
+              >
+                <span className="field-label">Raideur matinale</span>
+                {morningStiffness !== null && (
+                  <button
+                    type="button"
+                    className="wellness-metric-clear"
+                    onClick={() => setMorningStiffness(null)}
+                  >
+                    Effacer
+                  </button>
+                )}
               </div>
               <div
                 className="stiffness-group"
@@ -1036,12 +1014,7 @@ export function HealthCoachView({ initialAnchor, onClearAnchor }: HealthCoachVie
 
             {/* Intervals.icu 1-4 General Indicators */}
             <div className="field-group">
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
-                <span className="field-label">Indicateurs généraux (échelle Intervals.icu 1–4)</span>
-                <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
-                  Optionnel
-                </span>
-              </div>
+              <span className="field-label">Indicateurs 1–4</span>
 
               <div className="wellness-metrics-grid">
                 {WELLNESS_SCALE_CONFIG.map((metric) => {
@@ -1050,14 +1023,15 @@ export function HealthCoachView({ initialAnchor, onClearAnchor }: HealthCoachVie
                     <div key={metric.key} className="wellness-metric-row">
                       <div className="wellness-metric-header">
                         <span className="wellness-metric-name">{metric.label}</span>
-                        <button
-                          type="button"
-                          className="wellness-metric-clear"
-                          disabled={currentVal === null}
-                          onClick={() => handleMetricToggle(metric.key, null)}
-                        >
-                          {currentVal === null ? 'Non renseigné' : 'Effacer (—)'}
-                        </button>
+                        {currentVal !== null && (
+                          <button
+                            type="button"
+                            className="wellness-metric-clear"
+                            onClick={() => handleMetricToggle(metric.key, null)}
+                          >
+                            Effacer
+                          </button>
+                        )}
                       </div>
                       <div
                         className="wellness-pills-row"
@@ -1091,12 +1065,12 @@ export function HealthCoachView({ initialAnchor, onClearAnchor }: HealthCoachVie
             {/* Free Notes */}
             <div className="field-group">
               <label htmlFor="checkin-notes" className="field-label">
-                Notes libres du jour
+                Notes
               </label>
               <textarea
                 id="checkin-notes"
                 className="textarea"
-                placeholder="Ex. : HSR réalisé le matin, légère tension sur les 500 premiers mètres puis fluide, bonnes sensations globales..."
+                placeholder="Ressenti, tendons, sommeil…"
                 value={freeNotes}
                 onChange={(e) => setFreeNotes(e.target.value)}
               />
@@ -1112,12 +1086,12 @@ export function HealthCoachView({ initialAnchor, onClearAnchor }: HealthCoachVie
                 {isSubmittingCheckin ? (
                   <>
                     <RefreshCw size={18} className="health-spin" aria-hidden="true" />
-                    Enregistrement...
+                    Enregistrement…
                   </>
                 ) : (
                   <>
                     <CheckCircle2 size={18} aria-hidden="true" />
-                    Enregistrer &amp; Synchroniser
+                    Enregistrer
                   </>
                 )}
               </button>
@@ -1142,14 +1116,14 @@ export function HealthCoachView({ initialAnchor, onClearAnchor }: HealthCoachVie
           <article className="card health-chart-wrap" aria-label="Biométrie et récupération">
             <div className="biometrics-toolbar">
               <div>
-                <div className="card-kicker">Biométrie Garmin · 30 derniers jours</div>
+                <div className="card-kicker">30 jours</div>
                 <h2 className="card-title" style={{ marginTop: 3 }}>
                   <HeartPulse
                     size={17}
                     aria-hidden="true"
                     style={{ display: 'inline', verticalAlign: '-3px', marginRight: 6 }}
                   />
-                  HRV, FC de repos &amp; Sommeil
+                  Biométrie
                 </h2>
               </div>
 
@@ -1166,7 +1140,7 @@ export function HealthCoachView({ initialAnchor, onClearAnchor }: HealthCoachVie
                   className={`segmented-btn ${bioChartMode === 'hrv' ? 'is-active' : ''}`}
                   onClick={() => setBioChartMode('hrv')}
                 >
-                  HRV seule
+                  HRV
                 </button>
                 <button
                   type="button"
@@ -1181,7 +1155,7 @@ export function HealthCoachView({ initialAnchor, onClearAnchor }: HealthCoachVie
             <div className="biometrics-summary-grid">
               <div className="biometrics-stat-box">
                 <div className="biometrics-stat-head">
-                  <span>HRV / VFC</span>
+                  <span>HRV</span>
                   <span className={biometricStats.hrvStatus.badgeClass}>
                     {biometricStats.hrvStatus.label}
                   </span>
@@ -1198,14 +1172,14 @@ export function HealthCoachView({ initialAnchor, onClearAnchor }: HealthCoachVie
                   <span>
                     {biometricStats.hrvAvg !== null
                       ? `Moy. ${Math.round(biometricStats.hrvAvg)} ms (${biometricStats.hrvCount} j.)`
-                      : 'En attente de synchro Garmin'}
+                      : '—'}
                   </span>
                 </div>
               </div>
 
               <div className="biometrics-stat-box">
                 <div className="biometrics-stat-head">
-                  <span>FC de repos</span>
+                  <span>FC repos</span>
                   <span className={biometricStats.rhrStatus.badgeClass}>
                     {biometricStats.rhrStatus.label}
                   </span>
@@ -1221,15 +1195,15 @@ export function HealthCoachView({ initialAnchor, onClearAnchor }: HealthCoachVie
                 <div className="biometrics-stat-foot">
                   <span>
                     {biometricStats.rhrAvg !== null
-                      ? `Moy. 30j : ${Math.round(biometricStats.rhrAvg)} bpm`
-                      : 'Profil athlète Intervals.icu'}
+                      ? `Moy. ${Math.round(biometricStats.rhrAvg)} bpm`
+                      : 'Profil'}
                   </span>
                 </div>
               </div>
 
               <div className="biometrics-stat-box">
                 <div className="biometrics-stat-head">
-                  <span>Score sommeil</span>
+                  <span>Sommeil</span>
                   {biometricStats.sleepScoreAvg !== null && (
                     <span className="badge">Moy. {biometricStats.sleepScoreAvg}/100</span>
                   )}
@@ -1244,7 +1218,7 @@ export function HealthCoachView({ initialAnchor, onClearAnchor }: HealthCoachVie
                 </div>
                 <div className="biometrics-stat-foot">
                   <span>
-                    Dernière nuit :{' '}
+                    Nuit :{' '}
                     {biometricStats.latestSleepSecs !== null
                       ? formatSleepHours(biometricStats.latestSleepSecs)
                       : '—'}
@@ -1494,16 +1468,13 @@ export function HealthCoachView({ initialAnchor, onClearAnchor }: HealthCoachVie
               </>
             ) : (
               <div className="health-chart-inspect">
-                <span>
-                  En attente des premières mesures HRV et FC de repos depuis Garmin Connect.
-                </span>
+                <span>Aucune mesure sur 30j.</span>
               </div>
             )}
 
-            <div className="health-chart-inspect">
-              {activeBioPoint &&
-              (activeBioPoint.hrv !== null || activeBioPoint.restingHR !== null) ? (
-                <>
+            {activeBioPoint &&
+              (activeBioPoint.hrv !== null || activeBioPoint.restingHR !== null) && (
+                <div className="health-chart-inspect">
                   <span>
                     <HeartPulse
                       size={14}
@@ -1527,13 +1498,8 @@ export function HealthCoachView({ initialAnchor, onClearAnchor }: HealthCoachVie
                       ? ` · Score ${Math.round(activeBioPoint.sleepScore)}/100`
                       : ''}
                   </span>
-                </>
-              ) : (
-                <span>
-                  Clique ou survole un point pour afficher la HRV et la FC de repos du jour.
-                </span>
+                </div>
               )}
-            </div>
 
             <details className="biometrics-guide">
               <summary>Comment lire la HRV et la FC de repos ?</summary>
@@ -1559,14 +1525,14 @@ export function HealthCoachView({ initialAnchor, onClearAnchor }: HealthCoachVie
           <article className="card health-chart-wrap">
             <div className="card-header" style={{ marginBottom: 0 }}>
               <div>
-                <div className="card-kicker">Récupération · 30 derniers jours</div>
+                <div className="card-kicker">30 jours</div>
                 <h2 className="card-title" style={{ marginTop: 3 }}>
                   <Moon
                     size={17}
                     aria-hidden="true"
                     style={{ display: 'inline', verticalAlign: '-3px', marginRight: 6 }}
                   />
-                  Sommeil nocturne
+                  Sommeil
                 </h2>
               </div>
               <div className="chart-kpis">
@@ -1736,7 +1702,7 @@ export function HealthCoachView({ initialAnchor, onClearAnchor }: HealthCoachVie
                   </span>
                 </>
               ) : (
-                <span>Aucune donnée de sommeil enregistrée sur les 30 derniers jours.</span>
+                <span>Aucune donnée sur 30j.</span>
               )}
             </div>
           </article>
@@ -1745,14 +1711,14 @@ export function HealthCoachView({ initialAnchor, onClearAnchor }: HealthCoachVie
           <article className="card health-chart-wrap">
             <div className="card-header" style={{ marginBottom: 0 }}>
               <div>
-                <div className="card-kicker">Vigilance orthopédique · 30 jours</div>
+                <div className="card-kicker">30 jours</div>
                 <h2 className="card-title" style={{ marginTop: 3 }}>
                   <ActivityIcon
                     size={17}
                     aria-hidden="true"
                     style={{ display: 'inline', verticalAlign: '-3px', marginRight: 6 }}
                   />
-                  Scores Achille &amp; Essuie-glace
+                  Tendon &amp; TFL
                 </h2>
               </div>
               <span className="badge">
@@ -1947,52 +1913,19 @@ export function HealthCoachView({ initialAnchor, onClearAnchor }: HealthCoachVie
                   </span>
                 </>
               ) : (
-                <span>
-                  Enregistre ton premier check-in à gauche pour tracer l&apos;évolution Achille &amp;
-                  TFL sur 30 jours.
-                </span>
+                <span>Aucun check-in sur 30j.</span>
               )}
-            </div>
-
-            {/* Golden HSR Rule Box */}
-            <div className="hsr-rule-box">
-              <ShieldAlert size={20} className="hsr-rule-icon" aria-hidden="true" />
-              <div>
-                <div className="hsr-rule-title">Règle d&apos;or HSR &amp; reprise tendon</div>
-                <p className="hsr-rule-text">
-                  Tension max <strong>3/10</strong> pendant l&apos;effort,{' '}
-                  <strong>zéro aggravation le lendemain matin</strong> (raideur au lever identique ou
-                  moindre). Au-delà de 3/10 : baisse de charge immédiate.
-                </p>
-              </div>
             </div>
           </article>
         </section>
       </div>
 
-      {/* Journal & Bilans Coach (Synchro Chat ↔ App) */}
+      {/* Journal Coach */}
       <section className="card" aria-labelledby="journal-coach-heading">
         <div className="card-header">
-          <div>
-            <div className="card-kicker">Synchro Chat Antigravity ↔ App</div>
-            <h2 id="journal-coach-heading" className="card-title" style={{ marginTop: 3 }}>
-              Journal &amp; Bilans Coach
-            </h2>
-          </div>
-          <span className="badge badge-accent">
-            <Sparkles size={13} aria-hidden="true" />
-            Intervals.icu centralisé
-          </span>
-        </div>
-
-        <div className="journal-sync-callout" style={{ marginBottom: 18 }}>
-          <FileText size={19} style={{ color: 'var(--accent)', flexShrink: 0, marginTop: 2 }} />
-          <div>
-            Les <strong>bilans saisis dans tes chats Antigravity</strong> et les{' '}
-            <strong>check-ins ou consignes ajoutés ici</strong> sont centralisés directement dans
-            Intervals.icu (événements calendrier <code>NOTE</code> + champs quotidiens{' '}
-            <code>wellness</code>), pour garder un historique unique entre le téléphone et le coach.
-          </div>
+          <h2 id="journal-coach-heading" className="card-title">
+            Journal Coach
+          </h2>
         </div>
 
         <div className="journal-grid">
@@ -2004,7 +1937,7 @@ export function HealthCoachView({ initialAnchor, onClearAnchor }: HealthCoachVie
           >
             <h3 id="add-note-title" style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
               <MessageSquarePlus size={17} style={{ color: 'var(--accent)' }} aria-hidden="true" />
-              Ajouter une note / consigne au journal
+              Nouvelle note
             </h3>
 
             <div className="journal-form-row">
@@ -2029,7 +1962,7 @@ export function HealthCoachView({ initialAnchor, onClearAnchor }: HealthCoachVie
                   id="coach-note-title"
                   type="text"
                   className="input"
-                  placeholder="Ex. : Bilan kiné / Consigne semaine"
+                  placeholder="Titre…"
                   value={noteTitle}
                   onChange={(e) => setNoteTitle(e.target.value)}
                 />
@@ -2038,12 +1971,12 @@ export function HealthCoachView({ initialAnchor, onClearAnchor }: HealthCoachVie
 
             <div className="field-group">
               <label htmlFor="coach-note-desc" className="field-label">
-                Contenu de la note
+                Message
               </label>
               <textarea
                 id="coach-note-desc"
                 className="textarea"
-                placeholder="Ex. : Feu vert pour réintroduire 2x5 min tempo doux si raideur matinale = OK."
+                placeholder="Consigne ou bilan…"
                 value={noteDescription}
                 onChange={(e) => setNoteDescription(e.target.value)}
               />
@@ -2054,7 +1987,7 @@ export function HealthCoachView({ initialAnchor, onClearAnchor }: HealthCoachVie
               className="btn btn-primary"
               disabled={isSubmittingNote || isSyncing}
             >
-              {isSubmittingNote ? 'Enregistrement...' : 'Ajouter au journal'}
+              {isSubmittingNote ? 'Enregistrement…' : 'Ajouter'}
             </button>
 
             {noteFeedback && (
@@ -2080,12 +2013,12 @@ export function HealthCoachView({ initialAnchor, onClearAnchor }: HealthCoachVie
                 gap: 8,
               }}
             >
-              <h3>Historique chronologique</h3>
+              <h3>Historique</h3>
               <div className="chip-row" role="group" aria-label="Filtrer le journal">
                 {(
                   [
                     { id: 'all', label: 'Tout' },
-                    { id: 'note', label: 'Notes Coach' },
+                    { id: 'note', label: 'Notes' },
                     { id: 'wellness', label: 'Check-ins' },
                   ] as const
                 ).map((tab) => (
@@ -2103,8 +2036,7 @@ export function HealthCoachView({ initialAnchor, onClearAnchor }: HealthCoachVie
 
             {journalFeed.length === 0 ? (
               <div className="card-subtle" style={{ color: 'var(--text-secondary)' }}>
-                Aucune note coach ni check-in commenté pour l&apos;instant. Enregistre un check-in
-                ci-dessus ou ajoute une première note au journal.
+                Aucune entrée.
               </div>
             ) : (
               <div className="journal-feed-list">
@@ -2119,18 +2051,20 @@ export function HealthCoachView({ initialAnchor, onClearAnchor }: HealthCoachVie
                           item.kind === 'note' ? 'badge-accent' : 'badge-strength'
                         }`}
                       >
-                        {item.kind === 'note' ? 'NOTE Calendrier' : 'Check-in Wellness'}
+                        {item.kind === 'note' ? 'Note' : 'Check-in'}
                       </span>
                     </div>
 
                     <div className="journal-entry-title">{item.title}</div>
-                    <div className="journal-entry-body">
-                      <StructuredDescription
-                        text={item.body}
-                        compact
-                        collapsibleLimit={2}
-                      />
-                    </div>
+                    {item.body.length > 0 && (
+                      <div className="journal-entry-body">
+                        <StructuredDescription
+                          text={item.body}
+                          compact
+                          collapsibleLimit={2}
+                        />
+                      </div>
+                    )}
 
                     {item.kind === 'wellness' && (
                       <div className="journal-entry-badges">

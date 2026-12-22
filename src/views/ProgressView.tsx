@@ -316,13 +316,7 @@ export function ProgressView() {
     <div className="view-stack">
       {/* Header & Top Filter Bar */}
       <header className="view-header">
-        <div>
-          <h1>Progrès &amp; Sorties</h1>
-          <p className="view-subtitle">
-            Analyse de charge, progression d&apos;allure et retour d&apos;expérience sur{' '}
-            {days === 180 ? '6 mois' : `${days} jours`}.
-          </p>
-        </div>
+        <h1>Progrès</h1>
 
         <div className="progress-header-controls">
           <div className="segmented" role="group" aria-label="Filtre de période">
@@ -346,7 +340,7 @@ export function ProgressView() {
               aria-pressed={sportFilter === 'run'}
               onClick={() => setSportFilter('run')}
             >
-              Course à pied
+              Course
             </button>
             <button
               type="button"
@@ -354,7 +348,7 @@ export function ProgressView() {
               aria-pressed={sportFilter === 'all'}
               onClick={() => setSportFilter('all')}
             >
-              Tous sports
+              Tous
             </button>
           </div>
         </div>
@@ -364,47 +358,42 @@ export function ProgressView() {
       <section className="progress-kpi-grid" aria-label="Synthèse de la période">
         <article className="kpi-card">
           <div className="kpi-label">
-            <span>Distance totale</span>
+            <span>Distance</span>
             <Route size={15} className="progress-kpi-icon" aria-hidden="true" />
           </div>
           <div className="kpi-value">{formatDistanceKm(periodSummary.totalDistance, 1)}</div>
           <div className="kpi-meta mono">
-            {formatDuration(periodSummary.totalDurationSecs)} au total
+            {formatDuration(periodSummary.totalDurationSecs)}
           </div>
         </article>
 
         <article className="kpi-card">
           <div className="kpi-label">
-            <span>Nombre de sorties</span>
+            <span>Sorties</span>
             <Footprints size={15} className="progress-kpi-icon" aria-hidden="true" />
           </div>
           <div className="kpi-value">{periodSummary.activityCount}</div>
-          <div className="kpi-meta">
-            {sportFilter === 'run' ? 'Course & trail' : 'Toutes disciplines'}
-          </div>
         </article>
 
         <article className="kpi-card">
           <div className="kpi-label">
-            <span>Allure moy. course</span>
+            <span>Allure moy.</span>
             <Gauge size={15} className="progress-kpi-icon" aria-hidden="true" />
           </div>
           <div className="kpi-value">{formatPaceFromSpeed(periodSummary.avgRunSpeedMs)}</div>
-          <div className="kpi-meta">Pondérée sur les sorties course</div>
         </article>
 
         <article className="kpi-card">
           <div className="kpi-label">
-            <span>Dénivelé cumulé</span>
+            <span>Dénivelé</span>
             <Mountain size={15} className="progress-kpi-icon" aria-hidden="true" />
           </div>
           <div className="kpi-value">{Math.round(periodSummary.totalElevation)} m D+</div>
-          <div className="kpi-meta">Ascension totale</div>
         </article>
 
         <article className="kpi-card">
           <div className="kpi-label">
-            <span>Charge moyenne</span>
+            <span>Charge moy.</span>
             <Flame size={15} className="progress-kpi-icon" aria-hidden="true" />
           </div>
           <div className="kpi-value">
@@ -412,8 +401,8 @@ export function ProgressView() {
           </div>
           <div className="kpi-meta mono">
             {periodSummary.tssSum > 0
-              ? `${Math.round(periodSummary.tssSum)} TSS cumulé`
-              : 'Aucune charge mesurée'}
+              ? `${Math.round(periodSummary.tssSum)} TSS total`
+              : '—'}
           </div>
         </article>
       </section>
@@ -422,10 +411,7 @@ export function ProgressView() {
       <section className="progress-charts-grid" aria-label="Graphiques analytiques">
         <article className="card progress-chart-card">
           <div className="card-header">
-            <div>
-              <div className="card-kicker">Charge &amp; Récupération</div>
-              <h2 className="card-title">Fitness (CTL), Fatigue (ATL) &amp; Forme</h2>
-            </div>
+            <h2 className="card-title">Forme &amp; Charge</h2>
             <span className="badge mono">{days} j</span>
           </div>
           <FitnessLoadChart wellness={wellness} days={days} />
@@ -433,10 +419,7 @@ export function ProgressView() {
 
         <article className="card progress-chart-card">
           <div className="card-header">
-            <div>
-              <div className="card-kicker">Régularité hebdomadaire</div>
-              <h2 className="card-title">Volume réalisé vs planifié</h2>
-            </div>
+            <h2 className="card-title">Volume hebdo</h2>
             <span className="badge">8 sem. + 4 à venir</span>
           </div>
           <WeeklyVolumeChart
@@ -449,10 +432,7 @@ export function ProgressView() {
 
         <article className="card progress-chart-card">
           <div className="card-header">
-            <div>
-              <div className="card-kicker">Efficacité de foulée</div>
-              <h2 className="card-title">Allure, FC &amp; Cadence</h2>
-            </div>
+            <h2 className="card-title">Allure &amp; Cadence</h2>
             <span className="badge">Cible 166–170 spm</span>
           </div>
           <PaceCadenceChart activities={activities} days={days} />
@@ -460,10 +440,7 @@ export function ProgressView() {
 
         <article className="card progress-chart-card">
           <div className="card-header">
-            <div>
-              <div className="card-kicker">Intensités cumulées</div>
-              <h2 className="card-title">Distribution des zones FC</h2>
-            </div>
+            <h2 className="card-title">Zones FC</h2>
             <span className="badge mono">{hrZoneContributors} sorties</span>
           </div>
           <HrZonesChart zoneTimes={aggregatedZoneTimes} runSettings={runSettings} />
@@ -473,12 +450,7 @@ export function ProgressView() {
       {/* Race Pace, Splits & Cadence Simulator (F-4) */}
       <section className="card" aria-label="Simulateur Semi-Marathon et cadence">
         <div className="card-header">
-          <div>
-            <div className="card-kicker">Objectif &amp; Biomécanique</div>
-            <h2 className="card-title">
-              Simulateur Semi-Marathon &amp; Cadence
-            </h2>
-          </div>
+          <h2 className="card-title">Simulateur Semi</h2>
           {mainRace && (
             <span className="badge badge-accent">
               {mainRace.name.replace(/^HOKA\s+/i, '').replace(/\s*\([^)]*\)\s*/g, '').trim()}
@@ -495,10 +467,7 @@ export function ProgressView() {
       {/* Past Activities History */}
       <section className="card" aria-label="Historique des sorties passées">
         <div className="card-header">
-          <div>
-            <div className="card-kicker">Journal d&apos;entraînement</div>
-            <h2 className="card-title">Historique des sorties</h2>
-          </div>
+          <h2 className="card-title">Historique</h2>
           <span className="badge mono">
             {historyActivities.length} / {periodActivities.length}
           </span>
@@ -510,7 +479,7 @@ export function ProgressView() {
             <input
               type="search"
               className="input progress-search-input"
-              placeholder="Rechercher une sortie, un mot-clé, un appareil…"
+              placeholder="Rechercher…"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               aria-label="Rechercher dans l'historique des sorties"
@@ -573,10 +542,10 @@ export function ProgressView() {
               aria-label="Filtrer par RPE"
             >
               <option value="all">Tous RPE</option>
-              <option value="easy">RPE 1–4 (Facile)</option>
-              <option value="moderate">RPE 5–6 (Modéré)</option>
-              <option value="hard">RPE 7–8 (Soutenu)</option>
-              <option value="max">RPE 9–10 (Maximal)</option>
+              <option value="easy">RPE 1–4</option>
+              <option value="moderate">RPE 5–6</option>
+              <option value="hard">RPE 7–8</option>
+              <option value="max">RPE 9–10</option>
             </select>
           </div>
         </div>
@@ -585,11 +554,7 @@ export function ProgressView() {
           activities.length === 0 ? (
             <div className="progress-empty-state">
               <ActivityIcon size={22} aria-hidden="true" />
-              <strong>Aucune sortie synchronisée pour le moment</strong>
-              <span>
-                Lance une synchronisation avec Intervals.icu pour importer ton historique et tes
-                courbes.
-              </span>
+              <strong>Aucune sortie synchronisée</strong>
               <button
                 type="button"
                 className="btn btn-secondary btn-sm"
@@ -603,10 +568,7 @@ export function ProgressView() {
           ) : periodActivities.length === 0 && days < 180 ? (
             <div className="progress-empty-state">
               <ActivityIcon size={22} aria-hidden="true" />
-              <strong>Aucune sortie sur les {days} derniers jours</strong>
-              <span>
-                Élargis la fenêtre d&apos;analyse pour retrouver tes sorties plus anciennes.
-              </span>
+              <strong>Aucune sortie sur {days} j</strong>
               <button
                 type="button"
                 className="btn btn-secondary btn-sm"
@@ -618,13 +580,10 @@ export function ProgressView() {
           ) : (
             <div className="progress-empty-state">
               <ActivityIcon size={22} aria-hidden="true" />
-              <strong>Aucune sortie ne correspond aux filtres actifs</strong>
-              <span>
-                Élargis la période ou réinitialise la recherche pour afficher tes entraînements.
-              </span>
+              <strong>Aucun résultat</strong>
               {hasSubFilters && (
                 <button type="button" className="btn btn-secondary btn-sm" onClick={resetSubFilters}>
-                  Réinitialiser les filtres
+                  Réinitialiser
                 </button>
               )}
             </div>
@@ -831,7 +790,7 @@ export function ProgressView() {
                           <span className="progress-rpe-pill">RPE {act.icu_rpe}/10</span>
                         )}
                         {!feelMeta && act.icu_rpe == null && (
-                          <span className="progress-missing-feedback">+ Saisir ressenti</span>
+                          <span className="progress-missing-feedback">+ Saisir</span>
                         )}
                       </div>
                       {act.description && (

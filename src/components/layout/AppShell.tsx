@@ -35,9 +35,9 @@ interface NavItem {
 const NAV_ITEMS: NavItem[] = [
   { id: 'overview', label: "Aujourd'hui", mobileLabel: "Aujourd'hui", icon: Home },
   { id: 'planning', label: 'Planning', mobileLabel: 'Planning', icon: CalendarDays },
-  { id: 'progress', label: 'Progrès & Sorties', mobileLabel: 'Progrès', icon: TrendingUp },
-  { id: 'strength', label: 'Renfo & Guide Visuel', mobileLabel: 'Renfo', icon: Dumbbell },
-  { id: 'health', label: 'Santé & Coach', mobileLabel: 'Santé', icon: HeartPulse },
+  { id: 'progress', label: 'Progrès', mobileLabel: 'Progrès', icon: TrendingUp },
+  { id: 'strength', label: 'Renfo', mobileLabel: 'Renfo', icon: Dumbbell },
+  { id: 'health', label: 'Santé', mobileLabel: 'Santé', icon: HeartPulse },
 ];
 
 export function AppShell({ activeTab, onSelectTab, onOpenSettings, children }: AppShellProps) {
@@ -95,7 +95,6 @@ export function AppShell({ activeTab, onSelectTab, onOpenSettings, children }: A
           </div>
 
           <div className="sidebar-race-box">
-            <span className="sidebar-race-label">Objectif principal</span>
             <span className="sidebar-race-days mono">{countdownLabel}</span>
             <span className="sidebar-race-name">
               {raceEvent?.name ?? 'Objectif Semi-Marathon'}
@@ -277,8 +276,7 @@ export function AppShell({ activeTab, onSelectTab, onOpenSettings, children }: A
             <div className="app-sync-banner-msg">
               <AlertTriangle size={16} aria-hidden="true" />
               <span>
-                {pendingLocalCount} modification{pendingLocalCount > 1 ? 's' : ''} locale
-                {pendingLocalCount > 1 ? 's' : ''} en attente de synchronisation
+                {pendingLocalCount} modif{pendingLocalCount > 1 ? 's' : ''} en attente
               </span>
             </div>
             <div className="app-sync-banner-actions">

@@ -85,8 +85,7 @@ function WelcomeConnectScreen() {
           Connecte ton compte Intervals.icu
         </h1>
         <p className="view-subtitle" style={{ marginBottom: 18 }}>
-          Accède à tes séances planifiées, tes courbes de charge/récupération, tes 15 guides
-          visuels de renforcement et ton suivi santé en temps réel.
+          Séances, charge, renfo guidé et suivi santé en direct.
         </p>
 
         <form onSubmit={(e) => void handleSubmit(e)} style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
@@ -116,7 +115,7 @@ function WelcomeConnectScreen() {
               </button>
             </div>
             <span style={{ fontSize: '0.79rem', color: 'var(--text-secondary)' }}>
-              Où la trouver : Intervals.icu → Paramètres → <strong>Developer Settings</strong> → API Key.
+              Intervals.icu → Paramètres → <strong>Developer Settings</strong> → API Key
             </span>
           </div>
 
@@ -137,7 +136,7 @@ function WelcomeConnectScreen() {
             ) : (
               <KeyRound size={16} />
             )}
-            <span>{isSyncing ? 'Connexion et synchronisation…' : 'Connecter & synchroniser'}</span>
+            <span>{isSyncing ? 'Connexion…' : 'Connecter'}</span>
           </button>
         </form>
 
@@ -155,9 +154,7 @@ function WelcomeConnectScreen() {
         >
           <ShieldCheck size={17} style={{ color: 'var(--status-ok)', flexShrink: 0, marginTop: 1 }} />
           <span>
-            Confidentialité : ta clé API reste stockée uniquement dans ce navigateur ({' '}
-            <code>localStorage</code>). Aucune donnée personnelle ni clé n&apos;est hébergée sur
-            GitHub.
+            Clé stockée localement (<code>localStorage</code>), jamais sur GitHub.
           </span>
         </div>
       </div>

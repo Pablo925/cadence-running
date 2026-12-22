@@ -163,31 +163,31 @@ export function WorkoutDetailModal({
               {isRace && (
                 <span className="badge badge-race">
                   <Flag size={13} aria-hidden="true" />
-                  {event.category === 'RACE_A' ? 'Course Objectif A' : 'Course'}
+                  {event.category === 'RACE_A' ? 'Objectif A' : 'Course'}
                 </span>
               )}
               {isHoliday && (
                 <span className="badge badge-holiday">
                   <Mountain size={13} aria-hidden="true" />
-                  Période repère
+                  Repère
                 </span>
               )}
               {isNote && (
                 <span className="badge badge-ok">
                   <StickyNote size={13} aria-hidden="true" />
-                  Note Coach
+                  Note
                 </span>
               )}
               {isStrength && (
                 <span className="badge badge-strength">
                   <Dumbbell size={13} aria-hidden="true" />
-                  Renfo & Prévention
+                  Renfo
                 </span>
               )}
               {isRun && (
                 <span className={`badge ${isSyntheticCompletedOnly ? 'badge-ok' : 'badge-accent'}`}>
                   <Route size={13} aria-hidden="true" />
-                  {isSyntheticCompletedOnly ? 'Sortie réalisée' : 'Course à pied'}
+                  {isSyntheticCompletedOnly ? 'Réalisée' : 'Course'}
                 </span>
               )}
               <span className="badge mono">{countdownLabel}</span>
@@ -264,10 +264,7 @@ export function WorkoutDetailModal({
               {segments.length > 0 && (
                 <div className="card card-compact">
                   <div className="card-header" style={{ marginBottom: 10 }}>
-                    <div>
-                      <div className="card-kicker">Profil structuré</div>
-                      <h3 className="card-title">Allures & intensités par bloc</h3>
-                    </div>
+                    <h3 className="card-title">Blocs</h3>
                     <span className="badge mono">{segments.length} blocs</span>
                   </div>
                   <WorkoutProfileChart segments={segments} />
@@ -409,7 +406,7 @@ export function WorkoutDetailModal({
                         }}
                       >
                         <CheckCircle2 size={15} aria-hidden="true" />
-                        Séance de renforcement réalisée
+                        Renfo réalisé
                       </span>
                       <span className="mono" style={{ fontSize: '0.78rem', color: 'var(--text-secondary)' }}>
                         {completion.strengthLog
@@ -469,7 +466,7 @@ export function WorkoutDetailModal({
               {matchedStrengthExercises.length > 0 && (
                 <div>
                   <div className="card-kicker" style={{ marginBottom: 8 }}>
-                    Exercices reconnus ({matchedStrengthExercises.length})
+                    Exercices ({matchedStrengthExercises.length})
                   </div>
                   <div className="workout-strength-list">
                     {matchedStrengthExercises.map((ex) => (
@@ -480,7 +477,7 @@ export function WorkoutDetailModal({
                         </div>
                         <div className="workout-strength-ex-meta">
                           <span>{MUSCLE_GROUP_META[ex.muscleGroup].shortLabel}</span>
-                          <span>· Équipement : {ex.equipment}</span>
+                          <span>· {ex.equipment}</span>
                           <span className="mono">· {ex.tempo.label}</span>
                           <span className="mono">
                             · {ex.setsDefault} × {ex.repsDefault}
@@ -602,8 +599,8 @@ export function WorkoutDetailModal({
                   >
                     <MessageSquare size={14} aria-hidden="true" />
                     {matchingActivity.feel == null && matchingActivity.icu_rpe == null
-                      ? 'Saisir mon ressenti & RPE'
-                      : 'Modifier ressenti & commentaires'}
+                      ? 'Saisir ressenti'
+                      : 'Modifier ressenti'}
                   </button>
                 </div>
               )}
@@ -648,7 +645,7 @@ export function WorkoutDetailModal({
               onClick={handleOpenStrength}
             >
               <Play size={15} aria-hidden="true" />
-              Ouvrir dans Renfo &amp; lancer le guide visuel
+              Lancer le guide
             </button>
           )}
           <button

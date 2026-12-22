@@ -406,7 +406,7 @@ export function ExerciseIllustration({
                 {hasVideo ? (
                   <>
                     <span className="strength-phase-dot is-effort" />
-                    <span>Boucle vidéo · {exercise.tempo.label}</span>
+                    <span>Vidéo · {exercise.tempo.label}</span>
                   </>
                 ) : (
                   <>
@@ -453,7 +453,7 @@ export function ExerciseIllustration({
                 ) : (
                   <span className="ex-video-pill">
                     <Video size={12} aria-hidden="true" />
-                    Boucle vidéo
+                    Vidéo
                   </span>
                 )}
 
@@ -471,10 +471,10 @@ export function ExerciseIllustration({
                     {hasVideo
                       ? isVideoPlaying
                         ? 'Pause'
-                        : 'Lire la vidéo'
+                        : 'Lire'
                       : isAnimating
                         ? 'Pause'
-                        : 'Animer le tempo'}
+                        : 'Animer'}
                   </button>
                   <button
                     type="button"
@@ -540,7 +540,7 @@ export function ExerciseIllustration({
                       className={`ex-lightbox-legend-card ${activePhase === 1 ? 'is-active' : ''}`}
                       onClick={() => handleSelectHalf(1)}
                     >
-                      <span className="ex-lightbox-legend-kicker">1 · Départ (gauche)</span>
+                      <span className="ex-lightbox-legend-kicker">1 · Départ</span>
                       <span className="ex-lightbox-legend-text">{exercise.phase1Label}</span>
                     </button>
                     <button
@@ -548,7 +548,7 @@ export function ExerciseIllustration({
                       className={`ex-lightbox-legend-card ${activePhase === 2 ? 'is-active' : ''}`}
                       onClick={() => handleSelectHalf(2)}
                     >
-                      <span className="ex-lightbox-legend-kicker">2 · Effort (droite)</span>
+                      <span className="ex-lightbox-legend-kicker">2 · Effort</span>
                       <span className="ex-lightbox-legend-text">{exercise.phase2Label}</span>
                     </button>
                   </>
@@ -580,7 +580,7 @@ export function ExerciseIllustration({
                     onClick={handleToggleAnimate}
                   >
                     {isAnimating ? <Pause size={14} /> : <Play size={14} />}
-                    {isAnimating ? 'Pause' : 'Animer le tempo'}
+                    {isAnimating ? 'Pause' : 'Animer'}
                   </button>
                 </div>
               )}

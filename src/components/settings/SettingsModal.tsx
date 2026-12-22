@@ -8,7 +8,6 @@ import {
   LogOut,
   Moon,
   RefreshCw,
-  Smartphone,
   Sun,
   X,
 } from 'lucide-react';
@@ -126,12 +125,9 @@ function SettingsModalContent({ onClose }: { onClose: () => void }) {
     >
       <div className="modal-panel">
         <header className="modal-header">
-          <div>
-            <div className="card-kicker">Configuration &amp; Synchro</div>
-            <h2 id="settings-modal-title" className="card-title" style={{ marginTop: 3 }}>
-              Paramètres &amp; Connexion Intervals.icu
-            </h2>
-          </div>
+          <h2 id="settings-modal-title" className="card-title">
+            Réglages
+          </h2>
           <button
             type="button"
             className="icon-btn"
@@ -153,10 +149,10 @@ function SettingsModalContent({ onClose }: { onClose: () => void }) {
                   }`}
                   aria-hidden="true"
                 />
-                Statut de connexion
+                Statut
               </h3>
               <span className={`badge ${syncMode === 'live' ? 'badge-ok' : 'badge-warn'}`}>
-                {syncMode === 'live' ? 'Connecté en direct' : 'Mode Aperçu'}
+                {syncMode === 'live' ? 'Connecté' : 'Aperçu'}
               </span>
             </div>
 
@@ -168,7 +164,7 @@ function SettingsModalContent({ onClose }: { onClose: () => void }) {
                       {displayName} · ID <span className="mono">{displayId}</span>
                     </strong>
                     {hasPendingLocalChanges && (
-                      <span className="badge badge-warn">modifications locales en attente</span>
+                      <span className="badge badge-warn">modifs en attente</span>
                     )}
                   </div>
                   <div style={{ fontSize: '0.82rem', color: 'var(--text-secondary)' }}>
@@ -180,16 +176,15 @@ function SettingsModalContent({ onClose }: { onClose: () => void }) {
                 <>
                   <div className="settings-status-row">
                     <span>
-                      Snapshot réel du{' '}
+                      Snapshot du{' '}
                       <strong className="mono">{formatSyncTimestamp(fetchedAt)}</strong>
                     </span>
                     {hasPendingLocalChanges && (
-                      <span className="badge badge-warn">modifications locales en attente</span>
+                      <span className="badge badge-warn">modifs en attente</span>
                     )}
                   </div>
                   <div style={{ fontSize: '0.82rem', color: 'var(--text-secondary)' }}>
-                    Profil embarqué : {displayName} (<span className="mono">{displayId}</span>).
-                    Connecte ta clé API pour lire et écrire en direct sur Intervals.icu.
+                    {displayName} (<span className="mono">{displayId}</span>)
                   </div>
                 </>
               )}
@@ -203,42 +198,35 @@ function SettingsModalContent({ onClose }: { onClose: () => void }) {
             )}
           </section>
 
-          {/* Connexion Directe Intervals.icu */}
+          {/* Clé API Intervals.icu */}
           <section className="settings-section" aria-label="Connexion Directe Intervals.icu">
             <div className="settings-section-header">
               <h3 className="settings-section-title">
                 <KeyRound size={17} style={{ color: 'var(--accent)' }} aria-hidden="true" />
-                Connexion Directe Intervals.icu
+                Clé API Intervals.icu
               </h3>
             </div>
 
             {syncMode === 'live' ? (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-                <p className="settings-guide">
-                  Ta clé API personnelle est enregistrée uniquement sur cet appareil (
-                  <code>localStorage</code>) pour synchroniser tes séances, check-ins et notes
-                  coach.
-                </p>
-                <div className="settings-actions-row">
-                  <button
-                    type="button"
-                    className="btn btn-primary"
-                    onClick={() => void handleManualRefresh()}
-                    disabled={isSyncing}
-                  >
-                    <RefreshCw size={16} aria-hidden="true" />
-                    {isSyncing ? 'Synchronisation...' : 'Synchroniser maintenant'}
-                  </button>
-                  <button
-                    type="button"
-                    className="btn btn-secondary"
-                    onClick={handleDisconnect}
-                    disabled={isSyncing}
-                  >
-                    <LogOut size={16} aria-hidden="true" />
-                    Déconnecter cet appareil
-                  </button>
-                </div>
+              <div className="settings-actions-row">
+                <button
+                  type="button"
+                  className="btn btn-primary"
+                  onClick={() => void handleManualRefresh()}
+                  disabled={isSyncing}
+                >
+                  <RefreshCw size={16} aria-hidden="true" />
+                  {isSyncing ? 'Synchronisation…' : 'Synchroniser'}
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-secondary"
+                  onClick={handleDisconnect}
+                  disabled={isSyncing}
+                >
+                  <LogOut size={16} aria-hidden="true" />
+                  Déconnecter
+                </button>
               </div>
             ) : (
               <form
@@ -247,14 +235,14 @@ function SettingsModalContent({ onClose }: { onClose: () => void }) {
               >
                 <div className="field-group">
                   <label htmlFor="intervals-api-key" className="field-label">
-                    Clé API personnelle Intervals.icu
+                    Clé API
                   </label>
                   <div className="settings-key-input-wrap">
                     <input
                       id="intervals-api-key"
                       type={showKey ? 'text' : 'password'}
                       className="input settings-key-input"
-                      placeholder="Colle ta clé API Intervals.icu..."
+                      placeholder="Clé API Intervals.icu…"
                       value={apiKeyInput}
                       onChange={(e) => setApiKeyInput(e.target.value)}
                       autoComplete="off"
@@ -272,10 +260,8 @@ function SettingsModalContent({ onClose }: { onClose: () => void }) {
                 </div>
 
                 <p className="settings-guide">
-                  <strong>Intervals.icu → Paramètres → Developer Settings → API Key</strong>.
-                  <br />
-                  Stockée uniquement localement sur l&apos;appareil (<code>localStorage</code>),
-                  jamais envoyée à un serveur tiers.
+                  Intervals.icu → Paramètres → Developer Settings → API Key. Stockée uniquement dans
+                  ce navigateur.
                 </p>
 
                 <div className="settings-actions-row">
@@ -284,7 +270,7 @@ function SettingsModalContent({ onClose }: { onClose: () => void }) {
                     className="btn btn-primary"
                     disabled={isConnecting || isSyncing}
                   >
-                    {isConnecting || isSyncing ? 'Test de connexion...' : 'Tester & Connecter'}
+                    {isConnecting || isSyncing ? 'Connexion…' : 'Connecter'}
                   </button>
                 </div>
               </form>
@@ -305,15 +291,15 @@ function SettingsModalContent({ onClose }: { onClose: () => void }) {
             )}
           </section>
 
-          {/* Apparence & Installation Pixel 11 Pro */}
-          <section className="settings-section" aria-label="Apparence et installation mobile">
-            <h3 className="settings-section-title">Apparence &amp; Installation Pixel 11 Pro</h3>
+          {/* Apparence */}
+          <section className="settings-section" aria-label="Apparence">
+            <h3 className="settings-section-title">Apparence</h3>
 
             <div className="settings-theme-row">
               <div>
-                <div style={{ fontWeight: 600, fontSize: '0.9rem' }}>Thème d&apos;affichage</div>
+                <div style={{ fontWeight: 600, fontSize: '0.9rem' }}>Thème</div>
                 <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>
-                  Actuellement : {theme === 'light' ? 'Clair éditorial (Daylight)' : 'Sombre'}
+                  {theme === 'light' ? 'Clair' : 'Sombre'}
                 </div>
               </div>
               <button
@@ -325,30 +311,15 @@ function SettingsModalContent({ onClose }: { onClose: () => void }) {
                 {theme === 'light' ? (
                   <>
                     <Moon size={16} aria-hidden="true" />
-                    Passer en Sombre
+                    Sombre
                   </>
                 ) : (
                   <>
                     <Sun size={16} aria-hidden="true" />
-                    Passer en Clair
+                    Clair
                   </>
                 )}
               </button>
-            </div>
-
-            <div className="settings-pwa-box">
-              <Smartphone
-                size={19}
-                style={{ color: 'var(--accent)', flexShrink: 0, marginTop: 2 }}
-                aria-hidden="true"
-              />
-              <div>
-                <strong>Installer sur Google Pixel 11 Pro</strong>
-                <br />
-                Dans <strong>Chrome</strong> → menu <code>⋮</code> →{' '}
-                <em>Ajouter à l&apos;écran d&apos;accueil</em> → icône dédiée plein écran (accès
-                direct en mode app sans barre d&apos;adresse).
-              </div>
             </div>
           </section>
         </div>

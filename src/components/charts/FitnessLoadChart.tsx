@@ -249,11 +249,7 @@ export function FitnessLoadChart({ wellness, days = 60 }: FitnessLoadChartProps)
   if (series.length === 0 || !geometry) {
     return (
       <div className="chart-empty" role="status">
-        <span className="chart-empty-title">Aucune donnée de forme disponible</span>
-        <span>
-          Les indicateurs de condition physique, fatigue et fraîcheur apparaîtront dès réception du
-          suivi Wellness.
-        </span>
+        <span className="chart-empty-title">Aucune donnée Wellness.</span>
       </div>
     );
   }
@@ -280,28 +276,27 @@ export function FitnessLoadChart({ wellness, days = 60 }: FitnessLoadChartProps)
         <p className="readiness-advice">{analysis.advice}</p>
       </div>
 
-      {/* 2. 3 cartes synthétiques lisibles en langage humain */}
+      {/* 2. 3 cartes synthétiques compactes */}
       <div className="readiness-metrics-grid">
         <div className="readiness-metric-card">
           <div className="readiness-metric-head">
-            <span className="readiness-metric-title">Condition physique</span>
-            <span className="readiness-metric-sub">socle 6 sem. · CTL</span>
+            <span className="readiness-metric-title">Condition (CTL)</span>
           </div>
           <div className="readiness-metric-val-row">
             <span className="readiness-metric-val" style={{ color: 'var(--zone-z2)' }}>
               {latest.ctl != null ? Math.round(latest.ctl) : '—'}
             </span>
-            <span className="readiness-metric-meta mono">
-              {ctlDelta14d != null ? `${formatSignedDelta(ctlDelta14d)} sur 14 j.` : 'Base 6 sem.'}
-            </span>
+            {ctlDelta14d != null && (
+              <span className="readiness-metric-meta mono">
+                {formatSignedDelta(ctlDelta14d)} (14j)
+              </span>
+            )}
           </div>
-          <span className="readiness-metric-explain">Ce que tu as construit</span>
         </div>
 
         <div className="readiness-metric-card">
           <div className="readiness-metric-head">
-            <span className="readiness-metric-title">Fatigue récente</span>
-            <span className="readiness-metric-sub">charge 7 j. · ATL</span>
+            <span className="readiness-metric-title">Fatigue (ATL)</span>
           </div>
           <div className="readiness-metric-val-row">
             <span className="readiness-metric-val" style={{ color: 'var(--accent)' }}>
@@ -309,34 +304,23 @@ export function FitnessLoadChart({ wellness, days = 60 }: FitnessLoadChartProps)
             </span>
             <span className="readiness-metric-meta">{analysis.rampSummary}</span>
           </div>
-          <span className="readiness-metric-explain">Effort des derniers jours</span>
         </div>
 
         <div className="readiness-metric-card">
           <div className="readiness-metric-head">
-            <span className="readiness-metric-title">Fraîcheur du jour</span>
-            <span className="readiness-metric-sub">Condition − Fatigue · TSB</span>
+            <span className="readiness-metric-title">Fraîcheur (TSB)</span>
           </div>
           <div className="readiness-metric-val-row">
             <span className="readiness-metric-val" style={{ color: analysis.colorVar }}>
               {formatSignedTsb(analysis.tsb, 1)}
             </span>
-            <span className={analysis.badgeClass}>{analysis.shortLabel}</span>
           </div>
-          <span className="readiness-metric-explain">
-            {analysis.tsb != null && analysis.tsb >= 5
-              ? 'Réserve positive disponible'
-              : analysis.tsb != null && analysis.tsb >= -15
-                ? 'Charge absorbée'
-                : 'Besoin de récupération'}
-          </span>
         </div>
       </div>
 
       {/* 3. Jauge horizontale 5 zones de fraîcheur */}
       <div className="readiness-gauge-card" aria-label="Jauge des 5 zones de fraîcheur">
-        <div className="readiness-gauge-top">
-          <span className="readiness-gauge-title">Jauge de fraîcheur</span>
+        <div className="readiness-gauge-top" style={{ justifyContent: 'flex-end' }}>
           <span className="readiness-race-target-tag">Cible course : +5 à +15</span>
         </div>
 
@@ -392,9 +376,6 @@ export function FitnessLoadChart({ wellness, days = 60 }: FitnessLoadChartProps)
 
       {/* 4. Graphe SVG clarifié */}
       <div className="readiness-chart-head">
-        <span className="readiness-chart-subtitle">
-          Évolution sur les {days} derniers jours
-        </span>
         <div className="chart-legend" aria-label="Légende du graphique">
           <span className="chart-legend-item">
             <span className="chart-swatch-line" style={{ background: 'var(--zone-z2)' }} />

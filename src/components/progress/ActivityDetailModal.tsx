@@ -4,7 +4,6 @@ import {
   Calendar,
   CheckCircle2,
   Clock,
-  Cpu,
   MessageSquare,
   Send,
   Sparkles,
@@ -133,7 +132,6 @@ export function ActivityDetailModal({
 }: ActivityDetailModalProps) {
   const {
     runSettings,
-    syncMode,
     submitActivityFeedback,
     getActivityMessages,
     addActivityComment,
@@ -342,12 +340,9 @@ export function ActivityDetailModal({
               {plannedEvent && (
                 <span className="badge badge-ok">
                   <CheckCircle2 size={12} aria-hidden="true" />
-                  Séance associée
+                  Associée
                 </span>
               )}
-              <span className="badge">
-                {syncMode === 'live' ? 'Intervals.icu Live' : 'Mode aperçu local'}
-              </span>
             </div>
 
             <h2 id="activity-modal-title">{activity.name}</h2>
@@ -468,7 +463,7 @@ export function ActivityDetailModal({
               <div className="activity-compare-head">
                 <span className="activity-section-title">
                   <Target size={16} aria-hidden="true" />
-                  Séance prévue vs Réalisée
+                  Prévu vs Réalisé
                 </span>
                 <span className="badge badge-ok">{plannedEvent.name}</span>
               </div>
@@ -552,7 +547,7 @@ export function ActivityDetailModal({
               <div className="activity-section-header">
                 <span className="activity-section-title">
                   <ActivityIcon size={16} aria-hidden="true" />
-                  Répartition des zones cardiaques
+                  Zones FC
                 </span>
                 {runSettings?.lthr && (
                   <span className="badge mono">Seuil FC {runSettings.lthr} bpm</span>
@@ -570,17 +565,13 @@ export function ActivityDetailModal({
             <div className="activity-section-header">
               <span className="activity-section-title">
                 <Sparkles size={16} aria-hidden="true" />
-                Ressenti &amp; Retour d&apos;expérience
-              </span>
-              <span className="badge">
-                <Cpu size={12} aria-hidden="true" />
-                {syncMode === 'live' ? 'Sync Intervals.icu' : 'Stockage local'}
+                Ressenti
               </span>
             </div>
 
             <div className="field-group">
               <span className="field-label">
-                Ressenti global (1 Fort · 5 Dur)
+                Ressenti (1 Fort · 5 Dur)
               </span>
               <div className="feel-selector-grid" role="group" aria-label="Sélecteur de ressenti 1 à 5">
                 {FEEL_OPTIONS.map((opt) => {
@@ -604,7 +595,7 @@ export function ActivityDetailModal({
 
             <div className="field-group">
               <div className="activity-section-header">
-                <span className="field-label">Perception de l&apos;effort (RPE)</span>
+                <span className="field-label">RPE</span>
                 <span className="kpi-meta mono">{getRpeDescriptor(rpe)}</span>
               </div>
               <div className="rpe-selector-grid" role="group" aria-label="Sélecteur RPE de 1 à 10">
@@ -627,12 +618,12 @@ export function ActivityDetailModal({
 
             <div className="field-group">
               <label htmlFor="activity-notes-input" className="field-label">
-                Notes de sortie (sensations, tendons, météo, matériel)
+                Notes
               </label>
               <textarea
                 id="activity-notes-input"
                 className="textarea"
-                placeholder="Ex. Foulée fluide sur la fin, légère raideur Achille les 5 premières minutes..."
+                placeholder="Sensations, tendons, météo…"
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
               />
@@ -645,17 +636,12 @@ export function ActivityDetailModal({
             )}
 
             <div className="activity-form-actions">
-              <span className="kpi-meta">
-                {syncMode === 'live'
-                  ? 'Mise à jour directe sur ton journal Intervals.icu.'
-                  : 'Sauvegardé dans le navigateur en mode aperçu.'}
-              </span>
               <button
                 type="submit"
                 className="btn btn-primary"
                 disabled={isSavingFeedback}
               >
-                {isSavingFeedback ? 'Enregistrement…' : 'Enregistrer le ressenti'}
+                {isSavingFeedback ? 'Enregistrement…' : 'Enregistrer'}
               </button>
             </div>
           </form>
@@ -665,17 +651,15 @@ export function ActivityDetailModal({
             <div className="activity-section-header">
               <span className="activity-section-title">
                 <MessageSquare size={16} aria-hidden="true" />
-                Fil de commentaires
+                Commentaires
               </span>
               <span className="badge mono">{messages.length}</span>
             </div>
 
             {messagesLoading ? (
-              <div className="kpi-meta">Chargement des commentaires…</div>
+              <div className="kpi-meta">Chargement…</div>
             ) : messages.length === 0 ? (
-              <div className="card-subtle kpi-meta">
-                Aucun commentaire pour cette sortie. Ajoute un retour pour ton suivi ou ton coach.
-              </div>
+              <div className="card-subtle kpi-meta">Aucun commentaire.</div>
             ) : (
               <div className="activity-comments-list">
                 {messages.map((msg) => {
@@ -715,7 +699,7 @@ export function ActivityDetailModal({
                   id="activity-comment-input"
                   type="text"
                   className="input"
-                  placeholder="Ajouter un commentaire sur la séance…"
+                  placeholder="Ajouter un commentaire…"
                   value={commentText}
                   onChange={(e) => setCommentText(e.target.value)}
                 />

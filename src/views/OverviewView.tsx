@@ -1002,37 +1002,32 @@ export function OverviewView({
       {/* 2A. Today's Agenda (Planned Remaining + Completed Today + Rest Day) */}
       <section aria-label="Programme du jour">
         <div className="planning-section-header" style={{ marginBottom: 12 }}>
-          <div>
-            <div className="card-kicker">Aujourd&apos;hui</div>
-            <h2>Programme du jour</h2>
-          </div>
+          <h2>Aujourd&apos;hui</h2>
           {todayCounts.plannedTotal > 0 && todayCounts.plannedRemaining === 0 ? (
             <span className="badge badge-ok">
               <CheckCircle2 size={13} aria-hidden="true" />
-              Journée terminée ({todayCounts.plannedCompleted}/{todayCounts.plannedTotal})
+              {todayCounts.plannedCompleted}/{todayCounts.plannedTotal} faites
             </span>
           ) : todayCounts.plannedTotal > 0 && todayCounts.plannedCompleted > 0 ? (
             <span className="badge badge-accent">
-              {todayCounts.plannedCompleted}/{todayCounts.plannedTotal} réalisée
-              {todayCounts.plannedCompleted > 1 ? 's' : ''}
+              {todayCounts.plannedCompleted}/{todayCounts.plannedTotal} faites
             </span>
           ) : todayCounts.plannedTotal > 0 ? (
             <span className="badge badge-accent">
-              {todayCounts.plannedRemaining} séance{todayCounts.plannedRemaining > 1 ? 's' : ''} à
-              faire
+              {todayCounts.plannedRemaining} à faire
             </span>
           ) : activeHolidayToday ? (
             <span className="badge badge-holiday">
               <Mountain size={13} aria-hidden="true" />
-              Période repère
+              Repère
             </span>
           ) : todayCounts.bonusCount > 0 ? (
             <span className="badge badge-ok">
               <CheckCircle2 size={13} aria-hidden="true" />
-              Sortie libre réalisée
+              Sortie libre
             </span>
           ) : (
-            <span className="badge badge-ok">Jour de repos</span>
+            <span className="badge badge-ok">Repos</span>
           )}
         </div>
 
@@ -1052,7 +1047,7 @@ export function OverviewView({
                           <div className="planning-pill-row">
                             <span className="badge badge-ok">
                               <CheckCircle2 size={13} aria-hidden="true" />
-                              Course réalisée
+                              Réalisée
                             </span>
                             <span className="badge mono">
                               Aujourd&apos;hui{actTime ? ` · ${actTime}` : ''}
@@ -1106,7 +1101,7 @@ export function OverviewView({
                               })
                             }
                           >
-                            Voir le bilan
+                            Bilan
                           </button>
                         </div>
                       </article>
@@ -1126,7 +1121,7 @@ export function OverviewView({
                         <div className="planning-pill-row">
                           <span className="badge badge-ok">
                             <CheckCircle2 size={13} aria-hidden="true" />
-                            Renfo réalisé
+                            Réalisé
                           </span>
                           <span className="badge">Aujourd&apos;hui</span>
                         </div>
@@ -1178,7 +1173,7 @@ export function OverviewView({
                           <span className="badge badge-accent">
                             <span className="type-dot is-run" aria-hidden="true" />
                             <Route size={13} aria-hidden="true" />
-                            Course · À faire
+                            Course
                           </span>
                           <span className="badge">
                             <Calendar size={12} aria-hidden="true" />
@@ -1222,7 +1217,7 @@ export function OverviewView({
                             })
                           }
                         >
-                          Voir les blocs
+                          Blocs
                         </button>
                       </div>
                     </article>
@@ -1243,7 +1238,7 @@ export function OverviewView({
                         <span className="badge badge-strength">
                           <span className="type-dot is-strength" aria-hidden="true" />
                           <Dumbbell size={13} aria-hidden="true" />
-                          Renfo · À faire
+                          Renfo
                         </span>
                         <span className="badge">
                           Aujourd&apos;hui{plannedTime ? ` · ${plannedTime}` : ''}
@@ -1259,8 +1254,8 @@ export function OverviewView({
                         </span>
                         <span>
                           {exercises.length > 0
-                            ? `${exercises.length} exercices ciblés`
-                            : 'Protocole HSR & hanche'}
+                            ? `${exercises.length} exercices`
+                            : 'Protocole HSR'}
                         </span>
                       </div>
 
@@ -1283,7 +1278,7 @@ export function OverviewView({
                         onClick={() => onOpenStrengthEvent(event)}
                       >
                         <Play size={15} aria-hidden="true" />
-                        Lancer le renfo guidé
+                        Démarrer
                       </button>
                       <button
                         type="button"
@@ -1305,7 +1300,7 @@ export function OverviewView({
                       <div className="planning-pill-row">
                         <span className="badge badge-ok">
                           <CheckCircle2 size={13} aria-hidden="true" />
-                          Activité réalisée
+                          Réalisée
                         </span>
                         <span className="badge">Hors plan</span>
                         {actTime && <span className="badge mono">{actTime}</span>}
@@ -1350,7 +1345,7 @@ export function OverviewView({
                           })
                         }
                       >
-                        Voir le bilan
+                        Bilan
                       </button>
                     </div>
                   </article>
@@ -1363,7 +1358,7 @@ export function OverviewView({
                     <div className="planning-pill-row">
                       <span className="badge badge-ok">
                         <CheckCircle2 size={13} aria-hidden="true" />
-                        Renfo réalisé
+                        Réalisé
                       </span>
                       <span className="badge">Hors plan</span>
                     </div>
@@ -1401,15 +1396,15 @@ export function OverviewView({
             {todayCounts.plannedTotal > 0 && todayCounts.plannedRemaining === 0 && (
               <div className="overview-today-summary-bar">
                 <span className="overview-today-summary-text">
-                  Tout est bouclé pour aujourd&apos;hui — place à la récupération.
+                  Journée bouclée
                   {nextUpcomingOverall
-                    ? ` Prochaine séance : ${formatUpcomingDateLabel(nextUpcomingOverall.start_date_local, todayIso)}.`
+                    ? ` · Prochaine : ${formatUpcomingDateLabel(nextUpcomingOverall.start_date_local, todayIso)}`
                     : ''}
                 </span>
                 {hasTodayCheckin ? (
                   <span className="badge badge-ok">
                     <CheckCircle2 size={12} aria-hidden="true" />
-                    Check-in santé OK
+                    Check-in OK
                   </span>
                 ) : (
                   <button
@@ -1419,7 +1414,7 @@ export function OverviewView({
                     onClick={() => onNavigateTab('health')}
                   >
                     <HeartPulse size={14} aria-hidden="true" />
-                    Check-in Santé
+                    Check-in
                   </button>
                 )}
               </div>
@@ -1446,11 +1441,6 @@ export function OverviewView({
                       ? `Vacances · ${activeHolidayToday.name}`
                       : 'Repos'}
                   </h3>
-                  <p className="view-subtitle" style={{ marginTop: 2 }}>
-                    {activeHolidayToday
-                      ? 'Mobilité & écoute du tendon'
-                      : 'Récupération musculaire et tendineuse'}
-                  </p>
                 </div>
               </div>
 
@@ -1467,7 +1457,7 @@ export function OverviewView({
                   onClick={() => onNavigateTab('health')}
                 >
                   <HeartPulse size={15} aria-hidden="true" />
-                  Check-in Santé
+                  Check-in
                 </button>
               )}
             </div>
@@ -1478,17 +1468,14 @@ export function OverviewView({
       {/* 2B. Featured Upcoming Sessions (Run + Strength, strictly future & uncompleted) */}
       <section aria-label="Prochaines séances">
         <div className="planning-section-header" style={{ marginBottom: 12 }}>
-          <div>
-            <div className="card-kicker">À venir</div>
-            <h2>Prochaines séances clés</h2>
-          </div>
+          <h2>À venir</h2>
           <button
             type="button"
             className="btn btn-ghost btn-sm"
             style={{ minHeight: 44 }}
             onClick={() => onNavigateTab('planning')}
           >
-            Voir tout le planning
+            Planning
             <ArrowRight size={15} aria-hidden="true" />
           </button>
         </div>
@@ -1502,17 +1489,15 @@ export function OverviewView({
                   <span className="badge badge-accent">
                     <span className="type-dot is-run" aria-hidden="true" />
                     <Route size={13} aria-hidden="true" />
-                    Prochaine course
+                    Course
                   </span>
                   <span className="badge">
                     <Calendar size={12} aria-hidden="true" />
                     {formatUpcomingDateLabel(nextRun.start_date_local, todayIso)}
+                    {daysBetween(todayIso, nextRun.start_date_local.slice(0, 10)) > 1
+                      ? ` · ${formatRelativeGapLabel(nextRun.start_date_local, todayIso)}`
+                      : ''}
                   </span>
-                  {daysBetween(todayIso, nextRun.start_date_local.slice(0, 10)) > 1 && (
-                    <span className="badge mono">
-                      {formatRelativeGapLabel(nextRun.start_date_local, todayIso)}
-                    </span>
-                  )}
                 </div>
 
                 <h3 className="overview-session-title">{nextRun.name}</h3>
@@ -1551,7 +1536,7 @@ export function OverviewView({
                     })
                   }
                 >
-                  Voir les blocs
+                  Blocs
                 </button>
               </div>
             </article>
@@ -1559,11 +1544,9 @@ export function OverviewView({
             <article className="card overview-run-card overview-card-run">
               <div className="card-kicker" style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
                 <span className="type-dot is-run" aria-hidden="true" />
-                Prochaine course
+                Course
               </div>
-              <p className="view-subtitle">
-                Aucune course planifiée à venir. Consulte le planning pour ajouter une séance.
-              </p>
+              <p className="view-subtitle">Aucune course planifiée.</p>
             </article>
           )}
 
@@ -1575,17 +1558,15 @@ export function OverviewView({
                   <span className="badge badge-strength">
                     <span className="type-dot is-strength" aria-hidden="true" />
                     <Dumbbell size={13} aria-hidden="true" />
-                    Renfo compagnon
+                    Renfo
                   </span>
                   <span className="badge">
                     <Calendar size={12} aria-hidden="true" />
                     {formatUpcomingDateLabel(nextStrength.start_date_local, todayIso)}
+                    {daysBetween(todayIso, nextStrength.start_date_local.slice(0, 10)) > 1
+                      ? ` · ${formatRelativeGapLabel(nextStrength.start_date_local, todayIso)}`
+                      : ''}
                   </span>
-                  {daysBetween(todayIso, nextStrength.start_date_local.slice(0, 10)) > 1 && (
-                    <span className="badge mono">
-                      {formatRelativeGapLabel(nextStrength.start_date_local, todayIso)}
-                    </span>
-                  )}
                 </div>
 
                 <h3 className="overview-session-title">{nextStrength.name}</h3>
@@ -1597,8 +1578,8 @@ export function OverviewView({
                   </span>
                   <span>
                     {nextStrengthExercises.length > 0
-                      ? `${nextStrengthExercises.length} exercices ciblés`
-                      : 'Protocole HSR & hanche'}
+                      ? `${nextStrengthExercises.length} exercices`
+                      : 'Protocole HSR'}
                   </span>
                 </div>
 
@@ -1621,7 +1602,7 @@ export function OverviewView({
                   onClick={() => onOpenStrengthEvent(nextStrength)}
                 >
                   <Play size={15} aria-hidden="true" />
-                  Lancer le renfo guidé
+                  Démarrer
                 </button>
                 <button
                   type="button"
@@ -1638,13 +1619,9 @@ export function OverviewView({
                 <span className="badge badge-strength">
                   <span className="type-dot is-strength" aria-hidden="true" />
                   <Dumbbell size={13} aria-hidden="true" />
-                  Renfo &amp; Prévention
+                  Renfo
                 </span>
-                <h3 className="overview-session-title">Protocole HSR &amp; Hanches</h3>
-                <p className="view-subtitle">
-                  Aucune séance renfo planifiée prochainement — tu peux lancer le circuit maison à
-                  tout moment.
-                </p>
+                <p className="view-subtitle">Aucun renfo planifié.</p>
               </div>
               <div className="overview-card-actions">
                 <button
@@ -1652,7 +1629,7 @@ export function OverviewView({
                   className="btn btn-secondary"
                   onClick={() => onNavigateTab('strength')}
                 >
-                  Ouvrir l&apos;atelier Renfo
+                  Renfo
                 </button>
               </div>
             </article>
@@ -1666,15 +1643,14 @@ export function OverviewView({
           {/* KPI 1: Weekly Volume */}
           <div className="kpi-card">
             <div className="kpi-label">
-              <span>Volume semaine</span>
+              <span>Volume</span>
               <Route size={15} color="var(--accent)" aria-hidden="true" />
             </div>
             <div className="kpi-value">
               {formatDistanceKm(weeklyVolume.actualMeters, 1)}
             </div>
             <div className="kpi-meta">
-              sur {formatDistanceKm(weeklyVolume.plannedMeters, 1)} prévus (
-              {weeklyVolume.plannedSessions} sorties)
+              / {formatDistanceKm(weeklyVolume.plannedMeters, 1)} · {weeklyVolume.plannedSessions} sorties
             </div>
             <div className="overview-progress-track" style={{ marginTop: 4 }}>
               <div
@@ -1690,7 +1666,7 @@ export function OverviewView({
           {/* KPI 2: État de forme & Récupération */}
           <div className="kpi-card">
             <div className="kpi-label">
-              <span>État de forme &amp; Récupération</span>
+              <span>Forme</span>
               <ActivityIcon
                 size={15}
                 color={fitnessLoad.readiness.colorVar}
@@ -1716,15 +1692,15 @@ export function OverviewView({
             </div>
             <div className="overview-kpi-footer">
               <span className="kpi-meta mono">
-                Condition{' '}
+                Cond.{' '}
                 {fitnessLoad.readiness.ctl != null
                   ? Math.round(fitnessLoad.readiness.ctl)
                   : '—'}{' '}
-                · Fatigue{' '}
+                · Fat.{' '}
                 {fitnessLoad.readiness.atl != null
                   ? Math.round(fitnessLoad.readiness.atl)
                   : '—'}{' '}
-                · Fraîcheur {formatSignedTsb(fitnessLoad.readiness.tsb, 1)}
+                · TSB {formatSignedTsb(fitnessLoad.readiness.tsb, 1)}
               </span>
               <span className={fitnessLoad.readiness.badgeClass}>
                 {fitnessLoad.readiness.shortLabel}
@@ -1735,14 +1711,14 @@ export function OverviewView({
           {/* KPI 3: Average Cadence 30d */}
           <div className="kpi-card">
             <div className="kpi-label">
-              <span>Cadence moy. (30j)</span>
+              <span>Cadence 30j</span>
               <Footprints size={15} color="var(--zone-z2)" aria-hidden="true" />
             </div>
             <div className="kpi-value">
               {cadenceStats.avgSpm !== null ? `${cadenceStats.avgSpm} spm` : '—'}
             </div>
             <div className="overview-kpi-footer">
-              <span className="kpi-meta">Cible : 166–170 spm</span>
+              <span className="kpi-meta">Cible 166–170</span>
               {cadenceStats.avgSpm !== null && (
                 <span
                   className={
@@ -1762,7 +1738,7 @@ export function OverviewView({
           {/* KPI 4: Health, Biometrics & Sleep */}
           <div className="kpi-card">
             <div className="kpi-label">
-              <span>Santé &amp; Récupération</span>
+              <span>Santé</span>
               <HeartPulse size={15} color="var(--status-alert)" aria-hidden="true" />
             </div>
             <div className="kpi-value" style={{ fontSize: '1.08rem', lineHeight: 1.3 }}>
@@ -1836,9 +1812,7 @@ export function OverviewView({
               {extractSummaryExcerpt(latestCoachBrief.body, 175)}
             </p>
           ) : (
-            <p className="overview-coach-excerpt">
-              Aucune note coach récente. Enregistre ton ressenti après ta séance.
-            </p>
+            <p className="overview-coach-excerpt">Aucune note récente.</p>
           )}
         </div>
 
@@ -1849,7 +1823,7 @@ export function OverviewView({
               className="btn btn-secondary"
               onClick={() => setModalTarget({ event: latestCoachBrief.event })}
             >
-              Lire le bilan
+              Lire
             </button>
           )}
           <button
@@ -1858,7 +1832,7 @@ export function OverviewView({
             onClick={() => onNavigateTab('health')}
           >
             <HeartPulse size={16} aria-hidden="true" />
-            Check-in Santé
+            Check-in
           </button>
         </div>
       </section>
