@@ -21,6 +21,7 @@ export interface ReadinessAnalysis {
   badgeClass: string;
   pillClass: string;
   colorVar: string;
+  softColorVar: string;
   advice: string;
   gaugePct: number;
   rampSummary: string;
@@ -85,6 +86,7 @@ export function analyzeReadiness(
       badgeClass: 'badge',
       pillClass: '',
       colorVar: 'var(--text-muted)',
+      softColorVar: 'var(--surface-2)',
       advice: 'Synchronise ton suivi Wellness.',
       gaugePct: 50,
       rampSummary,
@@ -108,6 +110,7 @@ export function analyzeReadiness(
       badgeClass: 'badge badge-alert',
       pillClass: 'is-alert',
       colorVar: 'var(--status-alert)',
+      softColorVar: 'var(--status-alert-soft)',
       advice: 'Charge élevée : privilégie Z2 et vigilance Achille.',
       gaugePct,
       rampSummary,
@@ -125,9 +128,10 @@ export function analyzeReadiness(
       headline: 'Phase de progression',
       shortLabel: 'Productif',
       tone: 'ok',
-      badgeClass: 'badge badge-ok',
-      pillClass: 'is-ok',
-      colorVar: 'var(--zone-z2)',
+      badgeClass: 'badge badge-strength',
+      pillClass: 'is-productive',
+      colorVar: 'var(--zone-strength)',
+      softColorVar: 'var(--zone-strength-soft)',
       advice: 'Charge productive — surveille la raideur matinale.',
       gaugePct,
       rampSummary,
@@ -148,6 +152,7 @@ export function analyzeReadiness(
       badgeClass: 'badge badge-ok',
       pillClass: 'is-ok',
       colorVar: 'var(--status-ok)',
+      softColorVar: 'var(--status-ok-soft)',
       advice: 'Bon équilibre — feu vert pour ta séance clé.',
       gaugePct,
       rampSummary,
@@ -168,6 +173,7 @@ export function analyzeReadiness(
       badgeClass: 'badge badge-ok',
       pillClass: 'is-ok',
       colorVar: 'var(--status-ok)',
+      softColorVar: 'var(--status-ok-soft)',
       advice: 'Excellente fraîcheur — zone cible course.',
       gaugePct,
       rampSummary,
@@ -187,6 +193,7 @@ export function analyzeReadiness(
     badgeClass: 'badge badge-warn',
     pillClass: 'is-warn',
     colorVar: 'var(--status-warn)',
+    softColorVar: 'var(--status-warn-soft)',
     advice: 'Peu de fatigue récente : reprise progressive.',
     gaugePct,
     rampSummary,

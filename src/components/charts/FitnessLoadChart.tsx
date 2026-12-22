@@ -1,5 +1,6 @@
-import { useMemo, useState } from 'react';
-import { ChevronDown } from 'lucide-react';
+import { useId, useMemo, useRef, useState } from 'react';
+import type { KeyboardEvent, PointerEvent } from 'react';
+import { ChevronDown, X } from 'lucide-react';
 import type { WellnessEntry } from '../../types/training';
 import { formatDateFr, formatDuration, getTsb, toLocalDateIso } from '../../utils/formatters';
 import {
@@ -23,15 +24,27 @@ interface FitnessPoint {
   sleepSecs: number | null;
 }
 
-const VIEW_W = 640;
-const VIEW_H = 248;
-const PAD_LEFT = 36;
-const PAD_RIGHT = 14;
-const LOAD_TOP = 14;
-const LOAD_BOTTOM = 132;
-const TSB_TOP = 160;
-const TSB_BOTTOM = 220;
-const AXIS_Y = 239;
+interface Coord {
+  x: number;
+  y: number;
+}
+
+interface DragState {
+  pointerId: number;
+  startX: number;
+  startY: number;
+  locked: boolean;
+}
+
+const VIEW_W = 440;
+const VIEW_H = 310;
+const PAD_LEFT = 32;
+const PAD_RIGHT = 48;
+const LOAD_TOP = 16;
+const LOAD_BOTTOM = 136;
+const TSB_TOP = 172;
+const TSB_BOTTOM = 274;
+const AXIS_Y = 298;
 
 function shiftIsoDays(isoDate: string, deltaDays: number): string {
   const parts = isoDate.slice(0, 10).split('-').map(Number);
@@ -43,9 +56,29 @@ function shiftIsoDays(isoDate: string, deltaDays: number): string {
   return `${y}-${m}-${d}`;
 }
 
-function buildSmoothPath(coords: Array<{ x: number; y: number } | null>): string {
-  const segments: Array<Array<{ x: number; y: number }>> = [];
-  let current: Array<{ x: number; y: number }> = [];
+function computeRollingAverage(
+  values: Array<number | null>,
+  windowSize = 3
+): Array<number | null> {
+  return values.map((val, idx) => {
+    if (val == null || !Number.isFinite(val)) return null;
+    const from = Math.max(0, idx - windowSize + 1);
+    let sum = 0;
+    let count = 0;
+    for (let k = from; k <= idx; k++) {
+      const candidate = values[k];
+      if (candidate != null && Number.isFinite(candidate)) {
+        sum += candidate;
+        count += 1;
+      }
+    }
+    return count > 0 ? sum / count : null;
+  });
+}
+
+function splitSegments(coords: Array<Coord | null>): Coord[][] {
+  const segments: Coord[][] = [];
+  let current: Coord[] = [];
 
   for (const pt of coords) {
     if (pt) {
@@ -56,42 +89,121 @@ function buildSmoothPath(coords: Array<{ x: number; y: number } | null>): string
     }
   }
   if (current.length > 0) segments.push(current);
-
-  const dParts: string[] = [];
-  for (const seg of segments) {
-    if (seg.length === 0) continue;
-    if (seg.length === 1) {
-      dParts.push(`M ${seg[0].x.toFixed(1)} ${seg[0].y.toFixed(1)}`);
-      continue;
-    }
-    dParts.push(`M ${seg[0].x.toFixed(1)} ${seg[0].y.toFixed(1)}`);
-    for (let i = 0; i < seg.length - 1; i++) {
-      const p0 = seg[Math.max(0, i - 1)];
-      const p1 = seg[i];
-      const p2 = seg[i + 1];
-      const p3 = seg[Math.min(seg.length - 1, i + 2)];
-
-      const cp1x = p1.x + (p2.x - p0.x) / 6;
-      const cp1y = p1.y + (p2.y - p0.y) / 6;
-      const cp2x = p2.x - (p3.x - p1.x) / 6;
-      const cp2y = p2.y - (p3.y - p1.y) / 6;
-
-      dParts.push(
-        `C ${cp1x.toFixed(1)} ${cp1y.toFixed(1)}, ${cp2x.toFixed(1)} ${cp2y.toFixed(1)}, ${p2.x.toFixed(1)} ${p2.y.toFixed(1)}`
-      );
-    }
-  }
-  return dParts.join(' ');
+  return segments;
 }
 
-function getTooltipAlign(xPct: number): 'align-left' | 'align-center' | 'align-right' {
-  if (xPct < 35) return 'align-left';
-  if (xPct > 65) return 'align-right';
-  return 'align-center';
+function buildSegmentSmoothD(seg: Coord[]): string {
+  if (seg.length === 0) return '';
+  if (seg.length === 1) {
+    return `M ${seg[0].x.toFixed(1)} ${seg[0].y.toFixed(1)}`;
+  }
+  const parts: string[] = [`M ${seg[0].x.toFixed(1)} ${seg[0].y.toFixed(1)}`];
+  for (let i = 0; i < seg.length - 1; i++) {
+    const p0 = seg[Math.max(0, i - 1)];
+    const p1 = seg[i];
+    const p2 = seg[i + 1];
+    const p3 = seg[Math.min(seg.length - 1, i + 2)];
+
+    const cp1x = p1.x + (p2.x - p0.x) / 6;
+    const cp1y = p1.y + (p2.y - p0.y) / 6;
+    const cp2x = p2.x - (p3.x - p1.x) / 6;
+    const cp2y = p2.y - (p3.y - p1.y) / 6;
+
+    parts.push(
+      `C ${cp1x.toFixed(1)} ${cp1y.toFixed(1)}, ${cp2x.toFixed(1)} ${cp2y.toFixed(1)}, ${p2.x.toFixed(1)} ${p2.y.toFixed(1)}`
+    );
+  }
+  return parts.join(' ');
+}
+
+function buildSmoothPath(coords: Array<Coord | null>): string {
+  return splitSegments(coords).map(buildSegmentSmoothD).filter(Boolean).join(' ');
+}
+
+function buildAreaPath(coords: Array<Coord | null>, baselineY: number): string {
+  const parts: string[] = [];
+  for (const seg of splitSegments(coords)) {
+    if (seg.length < 2) continue;
+    const lineD = buildSegmentSmoothD(seg);
+    const first = seg[0];
+    const last = seg[seg.length - 1];
+    parts.push(
+      `${lineD} L ${last.x.toFixed(1)} ${baselineY.toFixed(1)} L ${first.x.toFixed(1)} ${baselineY.toFixed(1)} Z`
+    );
+  }
+  return parts.join(' ');
+}
+
+function clamp(val: number, min: number, max: number): number {
+  return Math.max(min, Math.min(max, val));
+}
+
+function separatePairY(
+  yA: number,
+  yB: number,
+  minY: number,
+  maxY: number,
+  minGap = 21
+): [number, number] {
+  let a = clamp(yA, minY, maxY);
+  let b = clamp(yB, minY, maxY);
+  const diff = a - b;
+  if (Math.abs(diff) < minGap) {
+    const mid = (a + b) / 2;
+    const half = minGap / 2;
+    if (diff <= 0) {
+      a = mid - half;
+      b = mid + half;
+    } else {
+      a = mid + half;
+      b = mid - half;
+    }
+    if (a < minY) {
+      const shift = minY - a;
+      a += shift;
+      b = Math.min(maxY, b + shift);
+    }
+    if (b < minY) {
+      const shift = minY - b;
+      b += shift;
+      a = Math.min(maxY, a + shift);
+    }
+    if (a > maxY) {
+      const shift = a - maxY;
+      a -= shift;
+      b = Math.max(minY, b - shift);
+    }
+    if (b > maxY) {
+      const shift = b - maxY;
+      b -= shift;
+      a = Math.max(minY, a - shift);
+    }
+  }
+  return [a, b];
+}
+
+function getLastValidCoord(coords: Array<Coord | null>): Coord | null {
+  for (let i = coords.length - 1; i >= 0; i--) {
+    if (coords[i] != null) return coords[i];
+  }
+  return null;
 }
 
 export function FitnessLoadChart({ wellness, days = 60 }: FitnessLoadChartProps) {
+  const svgId = useId().replace(/:/g, '');
+  const svgRef = useRef<SVGSVGElement | null>(null);
+  const dragRef = useRef<DragState | null>(null);
+
   const [activeIndex, setActiveIndex] = useState<number | null>(null);
+  const [smoothAtlOverride, setSmoothAtlOverride] = useState<{
+    days: number;
+    value: boolean;
+  } | null>(null);
+
+  const smoothAtl =
+    smoothAtlOverride && smoothAtlOverride.days === days
+      ? smoothAtlOverride.value
+      : days >= 90;
 
   const { series, ctlDelta14d } = useMemo(() => {
     const todayIso = toLocalDateIso();
@@ -137,6 +249,11 @@ export function FitnessLoadChart({ wellness, days = 60 }: FitnessLoadChartProps)
     return { series: pts, ctlDelta14d: delta14 };
   }, [wellness, days]);
 
+  const displayedAtlValues = useMemo(() => {
+    const raw = series.map((pt) => pt.atl);
+    return smoothAtl ? computeRollingAverage(raw, 3) : raw;
+  }, [series, smoothAtl]);
+
   const geometry = useMemo(() => {
     if (series.length === 0) return null;
 
@@ -146,9 +263,12 @@ export function FitnessLoadChart({ wellness, days = 60 }: FitnessLoadChartProps)
 
     const loadValues: number[] = [];
     const tsbValues: number[] = [];
-    for (const pt of series) {
+    for (let i = 0; i < series.length; i++) {
+      const pt = series[i];
       if (pt.ctl != null) loadValues.push(pt.ctl);
       if (pt.atl != null) loadValues.push(pt.atl);
+      const dispAtl = displayedAtlValues[i];
+      if (dispAtl != null) loadValues.push(dispAtl);
       if (pt.tsb != null) tsbValues.push(pt.tsb);
     }
 
@@ -177,38 +297,28 @@ export function FitnessLoadChart({ wellness, days = 60 }: FitnessLoadChartProps)
       return TSB_TOP + ratio * tsbH;
     };
 
-    const yZero = yForTsb(0);
-    const yFreshLine = tsbMax >= 5 ? yForTsb(5) : null;
-    const yWarnLine = tsbMin <= -15 ? yForTsb(-15) : null;
+    const yZero = clamp(yForTsb(0), TSB_TOP, TSB_BOTTOM);
+    const yFreshLine = tsbMax >= 5 && tsbMin <= 5 ? yForTsb(5) : null;
+    const yWarnLine = tsbMin <= -15 && tsbMax >= -15 ? yForTsb(-15) : null;
 
-    const ctlCoords = series.map((pt, idx) =>
+    const prodTop = clamp(yForTsb(-5), TSB_TOP, TSB_BOTTOM);
+    const prodBottom = clamp(yForTsb(-15), TSB_TOP, TSB_BOTTOM);
+
+    const ctlCoords: Array<Coord | null> = series.map((pt, idx) =>
       pt.ctl != null ? { x: xForIndex(idx), y: yForLoad(pt.ctl) } : null
     );
-    const atlCoords = series.map((pt, idx) =>
-      pt.atl != null ? { x: xForIndex(idx), y: yForLoad(pt.atl) } : null
+    const atlCoords: Array<Coord | null> = displayedAtlValues.map((val, idx) =>
+      val != null ? { x: xForIndex(idx), y: yForLoad(val) } : null
+    );
+    const tsbCoords: Array<Coord | null> = series.map((pt, idx) =>
+      pt.tsb != null ? { x: xForIndex(idx), y: yForTsb(pt.tsb) } : null
     );
 
     const ctlPath = buildSmoothPath(ctlCoords);
     const atlPath = buildSmoothPath(atlCoords);
-
-    let ctlAreaPath = '';
-    const firstCtlIdx = ctlCoords.findIndex((c) => c !== null);
-    let lastCtlIdx = -1;
-    for (let i = ctlCoords.length - 1; i >= 0; i--) {
-      if (ctlCoords[i] !== null) {
-        lastCtlIdx = i;
-        break;
-      }
-    }
-    if (
-      firstCtlIdx >= 0 &&
-      lastCtlIdx > firstCtlIdx &&
-      ctlCoords.slice(firstCtlIdx, lastCtlIdx + 1).every(Boolean)
-    ) {
-      const firstPt = ctlCoords[firstCtlIdx]!;
-      const lastPt = ctlCoords[lastCtlIdx]!;
-      ctlAreaPath = `${ctlPath} L ${lastPt.x.toFixed(1)} ${LOAD_BOTTOM} L ${firstPt.x.toFixed(1)} ${LOAD_BOTTOM} Z`;
-    }
+    const ctlAreaPath = buildAreaPath(ctlCoords, LOAD_BOTTOM);
+    const tsbPath = buildSmoothPath(tsbCoords);
+    const tsbAreaPath = buildAreaPath(tsbCoords, yZero);
 
     const loadTicks = [0, Math.round(loadMax / 2), loadMax];
 
@@ -216,35 +326,59 @@ export function FitnessLoadChart({ wellness, days = 60 }: FitnessLoadChartProps)
     if (series.length <= 4) {
       for (let i = 0; i < series.length; i++) xTickIndices.push(i);
     } else {
-      const count = 4;
+      const count = 3;
       for (let k = 0; k <= count; k++) {
         xTickIndices.push(Math.round((k / count) * (series.length - 1)));
       }
     }
 
-    const stepW = series.length > 1 ? plotW / (series.length - 1) : plotW;
-    const tsbBarW = Math.max(2.5, Math.min(12, stepW * 0.62));
-    const hitW = Math.max(10, stepW);
+    const lastCtlCoord = getLastValidCoord(ctlCoords);
+    const lastAtlCoord = getLastValidCoord(atlCoords);
+    const lastTsbCoord = getLastValidCoord(tsbCoords);
+
+    let atlBadgeY: number | null = null;
+    let ctlBadgeY: number | null = null;
+    if (lastAtlCoord && lastCtlCoord) {
+      [atlBadgeY, ctlBadgeY] = separatePairY(
+        lastAtlCoord.y,
+        lastCtlCoord.y,
+        LOAD_TOP + 10,
+        LOAD_BOTTOM - 10,
+        21
+      );
+    } else if (lastAtlCoord) {
+      atlBadgeY = clamp(lastAtlCoord.y, LOAD_TOP + 10, LOAD_BOTTOM - 10);
+    } else if (lastCtlCoord) {
+      ctlBadgeY = clamp(lastCtlCoord.y, LOAD_TOP + 10, LOAD_BOTTOM - 10);
+    }
+
+    const tsbBadgeY = lastTsbCoord
+      ? clamp(lastTsbCoord.y, TSB_TOP + 10, TSB_BOTTOM - 10)
+      : null;
 
     return {
       plotW,
       loadTicks,
       xTickIndices,
       xForIndex,
-      yForLoad,
-      yForTsb,
       yZero,
       yFreshLine,
       yWarnLine,
+      prodTop,
+      prodBottom,
       ctlCoords,
       atlCoords,
+      tsbCoords,
       ctlPath,
       atlPath,
       ctlAreaPath,
-      tsbBarW,
-      hitW,
+      tsbPath,
+      tsbAreaPath,
+      atlBadgeY,
+      ctlBadgeY,
+      tsbBadgeY,
     };
-  }, [series]);
+  }, [series, displayedAtlValues]);
 
   if (series.length === 0 || !geometry) {
     return (
@@ -254,39 +388,153 @@ export function FitnessLoadChart({ wellness, days = 60 }: FitnessLoadChartProps)
     );
   }
 
-  const latest = series[series.length - 1];
-  const analysis = analyzeReadiness(latest.ctl, latest.atl, latest.rampRate);
+  const latestIdx = series.length - 1;
+  const latest = series[latestIdx];
+  const latestAnalysis = analyzeReadiness(latest.ctl, latest.atl, latest.rampRate);
 
   const clampedIndex = activeIndex != null && activeIndex < series.length ? activeIndex : null;
-  const activePoint = clampedIndex != null ? series[clampedIndex] : null;
-  const activeAnalysis = activePoint
-    ? analyzeReadiness(activePoint.ctl, activePoint.atl, activePoint.rampRate)
-    : null;
+  const shownIdx = clampedIndex ?? latestIdx;
+  const shownPoint = series[shownIdx];
+  const shownAnalysis = analyzeReadiness(shownPoint.ctl, shownPoint.atl, shownPoint.rampRate);
+  const isInspectingPast = clampedIndex != null;
+
   const activeX = clampedIndex != null ? geometry.xForIndex(clampedIndex) : 0;
-  const activeXPct = (activeX / VIEW_W) * 100;
+
+  const idxFromClientX = (clientX: number): number => {
+    const svg = svgRef.current;
+    if (!svg) return latestIdx;
+    const rect = svg.getBoundingClientRect();
+    if (rect.width <= 0) return latestIdx;
+    const relX = ((clientX - rect.left) / rect.width) * VIEW_W;
+    const ratio = clamp((relX - PAD_LEFT) / Math.max(1, geometry.plotW), 0, 1);
+    return Math.round(ratio * (series.length - 1));
+  };
+
+  const handlePointerDown = (e: PointerEvent<SVGSVGElement>) => {
+    if (e.pointerType === 'mouse') {
+      if (e.button !== 0) return;
+      setActiveIndex(idxFromClientX(e.clientX));
+      return;
+    }
+
+    dragRef.current = {
+      pointerId: e.pointerId,
+      startX: e.clientX,
+      startY: e.clientY,
+      locked: false,
+    };
+  };
+
+  const handlePointerMove = (e: PointerEvent<SVGSVGElement>) => {
+    if (e.pointerType === 'mouse') {
+      setActiveIndex(idxFromClientX(e.clientX));
+      return;
+    }
+
+    const drag = dragRef.current;
+    if (!drag || drag.pointerId !== e.pointerId) return;
+
+    const dx = Math.abs(e.clientX - drag.startX);
+    const dy = Math.abs(e.clientY - drag.startY);
+
+    if (!drag.locked) {
+      if (dx > 6 && dx > dy) {
+        drag.locked = true;
+        try {
+          e.currentTarget.setPointerCapture(e.pointerId);
+        } catch {
+          // Ignore if browser refuses capture
+        }
+      } else {
+        return;
+      }
+    }
+
+    setActiveIndex(idxFromClientX(e.clientX));
+  };
+
+  const handlePointerUp = (e: PointerEvent<SVGSVGElement>) => {
+    if (e.pointerType === 'mouse') return;
+    const drag = dragRef.current;
+    if (!drag || drag.pointerId !== e.pointerId) return;
+
+    if (!drag.locked) {
+      const dist = Math.hypot(e.clientX - drag.startX, e.clientY - drag.startY);
+      if (dist <= 8) {
+        const idx = idxFromClientX(e.clientX);
+        setActiveIndex((prev) => (prev === idx ? null : idx));
+      }
+    } else {
+      try {
+        e.currentTarget.releasePointerCapture(e.pointerId);
+      } catch {
+        // Ignore if not captured
+      }
+    }
+    dragRef.current = null;
+  };
+
+  const handlePointerCancel = () => {
+    dragRef.current = null;
+  };
+
+  const handlePointerLeave = (e: PointerEvent<SVGSVGElement>) => {
+    if (e.pointerType === 'mouse') {
+      setActiveIndex(null);
+    }
+  };
+
+  const handleKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
+    if (series.length === 0) return;
+    if (e.key === 'ArrowLeft') {
+      e.preventDefault();
+      setActiveIndex((prev) => Math.max(0, (prev ?? latestIdx) - 1));
+    } else if (e.key === 'ArrowRight') {
+      e.preventDefault();
+      setActiveIndex((prev) => Math.min(latestIdx, (prev ?? latestIdx) + 1));
+    } else if (e.key === 'Home') {
+      e.preventDefault();
+      setActiveIndex(0);
+    } else if (e.key === 'End') {
+      e.preventDefault();
+      setActiveIndex(latestIdx);
+    } else if (e.key === 'Escape') {
+      e.preventDefault();
+      setActiveIndex(null);
+    }
+  };
+
+  const pillX = VIEW_W - PAD_RIGHT + 5;
+  const ctlFillId = `${svgId}-ctl-fill`;
+  const tsbPosId = `${svgId}-tsb-pos`;
+  const tsbMidId = `${svgId}-tsb-mid`;
+  const tsbAlertId = `${svgId}-tsb-alert`;
+
+  const midClipBottom = geometry.yWarnLine ?? TSB_BOTTOM;
 
   return (
     <div className="chart-card-inner">
       {/* 1. En-tête diagnostic clair */}
       <div className="readiness-header">
         <div className="readiness-header-top">
-          <h3 className="readiness-headline">{analysis.headline}</h3>
-          <span className={analysis.badgeClass}>{analysis.shortLabel}</span>
+          <h3 className="readiness-headline">{latestAnalysis.headline}</h3>
+          <span className={latestAnalysis.badgeClass}>{latestAnalysis.shortLabel}</span>
         </div>
-        <p className="readiness-advice">{analysis.advice}</p>
+        <p className="readiness-advice">{latestAnalysis.advice}</p>
       </div>
 
-      {/* 2. 3 cartes synthétiques compactes */}
+      {/* 2. 3 cartes synthétiques compactes (3 colonnes même sur mobile) */}
       <div className="readiness-metrics-grid">
         <div className="readiness-metric-card">
           <div className="readiness-metric-head">
-            <span className="readiness-metric-title">Condition (CTL)</span>
+            <span className="readiness-metric-title">Condition</span>
+            <span className="readiness-metric-sub">CTL</span>
           </div>
           <div className="readiness-metric-val-row">
             <span className="readiness-metric-val" style={{ color: 'var(--zone-z2)' }}>
-              {latest.ctl != null ? Math.round(latest.ctl) : '—'}
+              {shownPoint.ctl != null ? Math.round(shownPoint.ctl) : '—'}
             </span>
-            {ctlDelta14d != null && (
+            {!isInspectingPast && ctlDelta14d != null && (
               <span className="readiness-metric-meta mono">
                 {formatSignedDelta(ctlDelta14d)} (14j)
               </span>
@@ -296,35 +544,36 @@ export function FitnessLoadChart({ wellness, days = 60 }: FitnessLoadChartProps)
 
         <div className="readiness-metric-card">
           <div className="readiness-metric-head">
-            <span className="readiness-metric-title">Fatigue (ATL)</span>
+            <span className="readiness-metric-title">Fatigue</span>
+            <span className="readiness-metric-sub">ATL</span>
           </div>
           <div className="readiness-metric-val-row">
             <span className="readiness-metric-val" style={{ color: 'var(--accent)' }}>
-              {latest.atl != null ? Math.round(latest.atl) : '—'}
+              {shownPoint.atl != null ? Math.round(shownPoint.atl) : '—'}
             </span>
-            <span className="readiness-metric-meta">{analysis.rampSummary}</span>
+            {!isInspectingPast && (
+              <span className="readiness-metric-meta">{latestAnalysis.rampSummary}</span>
+            )}
           </div>
         </div>
 
         <div className="readiness-metric-card">
           <div className="readiness-metric-head">
-            <span className="readiness-metric-title">Fraîcheur (TSB)</span>
+            <span className="readiness-metric-title">Fraîcheur</span>
+            <span className="readiness-metric-sub">TSB</span>
           </div>
           <div className="readiness-metric-val-row">
-            <span className="readiness-metric-val" style={{ color: analysis.colorVar }}>
-              {formatSignedTsb(analysis.tsb, 1)}
+            <span className="readiness-metric-val" style={{ color: shownAnalysis.colorVar }}>
+              {formatSignedTsb(shownAnalysis.tsb, 1)}
             </span>
           </div>
         </div>
       </div>
 
-      {/* 3. Jauge horizontale 5 zones de fraîcheur */}
+      {/* 3. Jauge horizontale 5 zones compacte & épurée */}
       <div className="readiness-gauge-card" aria-label="Jauge des 5 zones de fraîcheur">
-        <div className="readiness-gauge-top" style={{ justifyContent: 'flex-end' }}>
-          <span className="readiness-race-target-tag">Cible course : +5 à +15</span>
-        </div>
-
         <div className="readiness-gauge-track-wrap">
+          <span className="readiness-gauge-target-label">Cible course +5..+15</span>
           <div className="readiness-gauge-bar" role="presentation">
             <div className="readiness-gauge-seg is-overload" title="Surcharge (< -15)" />
             <div className="readiness-gauge-seg is-productive" title="Productif (-15 à -5)" />
@@ -337,84 +586,171 @@ export function FitnessLoadChart({ wellness, days = 60 }: FitnessLoadChartProps)
             title="Fenêtre cible jour de course : +5 à +15"
             aria-hidden="true"
           />
-          {analysis.hasData && (
+          {shownAnalysis.hasData && (
             <div
               className="readiness-gauge-cursor"
-              style={{ left: `${analysis.gaugePct}%` }}
-              title={`Fraîcheur actuelle : ${formatSignedTsb(analysis.tsb, 1)} (${analysis.shortLabel})`}
-              aria-label={`Position actuelle : ${analysis.shortLabel} (${formatSignedTsb(analysis.tsb, 1)})`}
+              style={{ left: `${shownAnalysis.gaugePct}%` }}
+              title={`Fraîcheur : ${formatSignedTsb(shownAnalysis.tsb, 1)} (${shownAnalysis.shortLabel})`}
+              aria-label={`Position : ${shownAnalysis.shortLabel} (${formatSignedTsb(shownAnalysis.tsb, 1)})`}
             />
           )}
         </div>
 
-        <div className="readiness-gauge-labels">
-          <span className="readiness-gauge-label-item">
-            <span className="type-dot" style={{ background: 'var(--status-alert)' }} />
-            <strong>Surcharge</strong> &lt; -15
+        <div className="readiness-gauge-scale mono" aria-hidden="true">
+          <span className="readiness-gauge-tick" style={{ left: '20%' }}>
+            -15
           </span>
-          <span className="readiness-gauge-label-item">
-            <span className="type-dot" style={{ background: 'var(--zone-strength)' }} />
-            <strong>Productif</strong> -15..-5
+          <span className="readiness-gauge-tick" style={{ left: '40%' }}>
+            -5
           </span>
-          <span className="readiness-gauge-label-item">
-            <span className="type-dot" style={{ background: 'var(--zone-z2)' }} />
-            <strong>Équilibre</strong> -5..+5
+          <span className="readiness-gauge-tick" style={{ left: '60%' }}>
+            +5
           </span>
-          <span className="readiness-gauge-label-item">
-            <span
-              className="type-dot"
-              style={{ background: 'color-mix(in srgb, var(--status-ok) 72%, #84cc16)' }}
-            />
-            <strong>Frais</strong> +5..+20
-          </span>
-          <span className="readiness-gauge-label-item">
-            <span className="type-dot" style={{ background: 'var(--status-warn)' }} />
-            <strong>Repos</strong> &gt; +20
+          <span className="readiness-gauge-tick" style={{ left: '90%' }}>
+            +20
           </span>
         </div>
       </div>
 
-      {/* 4. Graphe SVG clarifié */}
+      {/* 4. En-tête graphe + toggle lissage ATL */}
       <div className="readiness-chart-head">
         <div className="chart-legend" aria-label="Légende du graphique">
           <span className="chart-legend-item">
             <span className="chart-swatch-line" style={{ background: 'var(--zone-z2)' }} />
-            Condition physique
+            Condition
           </span>
           <span className="chart-legend-item">
             <span className="chart-swatch-line" style={{ background: 'var(--accent)' }} />
-            Fatigue récente
+            Fatigue
           </span>
-          <span className="chart-legend-item">
-            <span className="chart-swatch" style={{ background: 'var(--status-ok)' }} />
-            Fraîcheur
+        </div>
+
+        <button
+          type="button"
+          className={`readiness-smooth-toggle ${smoothAtl ? 'is-active' : ''}`}
+          aria-pressed={smoothAtl}
+          onClick={() => setSmoothAtlOverride({ days, value: !smoothAtl })}
+        >
+          {smoothAtl ? '✓ ATL lissée (3 j)' : 'Lisser ATL (3 j)'}
+        </button>
+      </div>
+
+      {/* 5. Bandeau de lecture live (remplace le tooltip flottant) */}
+      <div
+        className={`readiness-readout-bar ${isInspectingPast ? 'is-scrubbing' : ''}`}
+        role="status"
+        aria-live="polite"
+      >
+        <div className="readiness-readout-left">
+          <span className="readiness-readout-date">
+            {isInspectingPast ? formatDateFr(shownPoint.id, 'short') : 'Aujourd’hui'}
           </span>
+          <span
+            className="readiness-readout-status"
+            style={{
+              background: shownAnalysis.softColorVar,
+              color: shownAnalysis.colorVar,
+            }}
+          >
+            {shownAnalysis.shortLabel}
+          </span>
+        </div>
+
+        <div className="readiness-readout-right">
+          <div className="readiness-readout-metrics mono">
+            <span style={{ color: 'var(--zone-z2)' }}>
+              CTL {shownPoint.ctl != null ? Math.round(shownPoint.ctl) : '—'}
+            </span>
+            <span style={{ color: 'var(--accent)' }}>
+              ATL {shownPoint.atl != null ? Math.round(shownPoint.atl) : '—'}
+            </span>
+            <span style={{ color: shownAnalysis.colorVar }}>
+              TSB {formatSignedTsb(shownPoint.tsb, 1)}
+            </span>
+            {shownPoint.sleepSecs != null && shownPoint.sleepSecs > 0 && (
+              <span className="readiness-readout-sleep">
+                {formatDuration(shownPoint.sleepSecs)}
+              </span>
+            )}
+          </div>
+
+          {isInspectingPast && (
+            <button
+              type="button"
+              className="readiness-readout-reset"
+              onClick={() => setActiveIndex(null)}
+              aria-label="Revenir à aujourd'hui"
+            >
+              <X size={13} aria-hidden="true" />
+            </button>
+          )}
         </div>
       </div>
 
+      {/* 6. Graphe SVG double panneau synchronisé (Charge + Fraîcheur) */}
       <div
-        className="chart-stage"
-        onPointerLeave={(e) => {
-          if (e.pointerType === 'mouse') setActiveIndex(null);
-        }}
-        onClick={() => setActiveIndex(null)}
+        className="chart-stage readiness-chart-stage"
+        tabIndex={0}
+        role="slider"
+        aria-label={`Évolution de la condition physique, fatigue et fraîcheur sur ${days} jours`}
+        aria-valuemin={0}
+        aria-valuemax={latestIdx}
+        aria-valuenow={shownIdx}
+        aria-valuetext={`${formatDateFr(shownPoint.id, 'medium')} · ${shownAnalysis.shortLabel} · CTL ${shownPoint.ctl != null ? Math.round(shownPoint.ctl) : '—'}, ATL ${shownPoint.atl != null ? Math.round(shownPoint.atl) : '—'}, TSB ${formatSignedTsb(shownPoint.tsb, 1)}`}
+        onKeyDown={handleKeyDown}
       >
         <svg
-          className="chart-svg"
+          ref={svgRef}
+          className="chart-svg chart-svg-scrub"
           viewBox={`0 0 ${VIEW_W} ${VIEW_H}`}
           role="img"
-          aria-label={`Évolution de la condition physique, fatigue récente et fraîcheur sur ${days} jours`}
+          aria-hidden="true"
+          onPointerDown={handlePointerDown}
+          onPointerMove={handlePointerMove}
+          onPointerUp={handlePointerUp}
+          onPointerCancel={handlePointerCancel}
+          onPointerLeave={handlePointerLeave}
         >
           <defs>
-            <linearGradient id="fitnessCtlFill" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor="var(--zone-z2)" stopOpacity="0.20" />
+            <linearGradient id={ctlFillId} x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stopColor="var(--zone-z2)" stopOpacity="0.18" />
               <stop offset="100%" stopColor="var(--zone-z2)" stopOpacity="0.01" />
             </linearGradient>
+
+            <clipPath id={tsbPosId}>
+              <rect
+                x={PAD_LEFT}
+                y={TSB_TOP}
+                width={geometry.plotW}
+                height={Math.max(0, geometry.yZero - TSB_TOP)}
+              />
+            </clipPath>
+
+            <clipPath id={tsbMidId}>
+              <rect
+                x={PAD_LEFT}
+                y={geometry.yZero}
+                width={geometry.plotW}
+                height={Math.max(0, midClipBottom - geometry.yZero)}
+              />
+            </clipPath>
+
+            {geometry.yWarnLine != null && (
+              <clipPath id={tsbAlertId}>
+                <rect
+                  x={PAD_LEFT}
+                  y={geometry.yWarnLine}
+                  width={geometry.plotW}
+                  height={Math.max(0, TSB_BOTTOM - geometry.yWarnLine)}
+                />
+              </clipPath>
+            )}
           </defs>
 
-          {/* Upper Load Gridlines */}
+          {/* Upper Load Panel: Gridlines & Y ticks */}
           {geometry.loadTicks.map((tick) => {
-            const y = geometry.yForLoad(tick);
+            const ratio = tick / Math.max(1, geometry.loadTicks[geometry.loadTicks.length - 1]);
+            const y = LOAD_BOTTOM - ratio * (LOAD_BOTTOM - LOAD_TOP);
             return (
               <g key={tick}>
                 <line
@@ -428,7 +764,7 @@ export function FitnessLoadChart({ wellness, days = 60 }: FitnessLoadChartProps)
                   x={PAD_LEFT - 6}
                   y={y + 4}
                   textAnchor="end"
-                  fontSize="12"
+                  fontSize="11"
                   className="chart-axis-text"
                 >
                   {tick}
@@ -438,7 +774,7 @@ export function FitnessLoadChart({ wellness, days = 60 }: FitnessLoadChartProps)
           })}
 
           {/* Condition (CTL) Area & Curve */}
-          {geometry.ctlAreaPath && <path d={geometry.ctlAreaPath} fill="url(#fitnessCtlFill)" />}
+          {geometry.ctlAreaPath && <path d={geometry.ctlAreaPath} fill={`url(#${ctlFillId})`} />}
           {geometry.ctlPath && (
             <path
               d={geometry.ctlPath}
@@ -456,17 +792,102 @@ export function FitnessLoadChart({ wellness, days = 60 }: FitnessLoadChartProps)
               d={geometry.atlPath}
               fill="none"
               stroke="var(--accent)"
-              strokeWidth="2.1"
+              strokeWidth="1.9"
               strokeLinecap="round"
               strokeLinejoin="round"
+              strokeOpacity="0.94"
             />
           )}
 
-          {/* Lower Freshness (TSB) Sub-band */}
-          <text x={PAD_LEFT} y={TSB_TOP - 8} fontSize="11" className="chart-sub-label">
-            Fraîcheur (TSB)
+          {/* End-of-line value pills (Charge) */}
+          {geometry.atlBadgeY != null && latest.atl != null && (
+            <g pointerEvents="none">
+              <rect
+                x={pillX}
+                y={geometry.atlBadgeY - 9.5}
+                width={38}
+                height={19}
+                rx={6}
+                fill="var(--accent-soft)"
+              />
+              <text
+                x={pillX + 19}
+                y={geometry.atlBadgeY + 4}
+                textAnchor="middle"
+                fontSize="11"
+                fontWeight="700"
+                fill="var(--accent)"
+                className="chart-pill-text"
+              >
+                {Math.round(latest.atl)}
+              </text>
+            </g>
+          )}
+
+          {geometry.ctlBadgeY != null && latest.ctl != null && (
+            <g pointerEvents="none">
+              <rect
+                x={pillX}
+                y={geometry.ctlBadgeY - 9.5}
+                width={38}
+                height={19}
+                rx={6}
+                fill="var(--status-ok-soft)"
+              />
+              <text
+                x={pillX + 19}
+                y={geometry.ctlBadgeY + 4}
+                textAnchor="middle"
+                fontSize="11"
+                fontWeight="700"
+                fill="var(--zone-z2)"
+                className="chart-pill-text"
+              >
+                {Math.round(latest.ctl)}
+              </text>
+            </g>
+          )}
+
+          {/* Lower Freshness Panel — concise title "Fraîcheur" */}
+          <text x={PAD_LEFT} y={TSB_TOP - 12} fontSize="11" className="chart-sub-label">
+            Fraîcheur
           </text>
 
+          {/* Subtle horizontal zone background strips */}
+          {geometry.yFreshLine != null && geometry.yFreshLine > TSB_TOP && (
+            <rect
+              x={PAD_LEFT}
+              y={TSB_TOP}
+              width={geometry.plotW}
+              height={geometry.yFreshLine - TSB_TOP}
+              fill="var(--status-ok)"
+              fillOpacity="0.08"
+            />
+          )}
+
+          {geometry.prodBottom > geometry.prodTop && (
+            <rect
+              x={PAD_LEFT}
+              y={geometry.prodTop}
+              width={geometry.plotW}
+              height={geometry.prodBottom - geometry.prodTop}
+              fill="var(--zone-strength)"
+              fillOpacity="0.08"
+            />
+          )}
+
+          {geometry.yWarnLine != null && geometry.yWarnLine < TSB_BOTTOM && (
+            <rect
+              x={PAD_LEFT}
+              y={geometry.yWarnLine}
+              width={geometry.plotW}
+              height={TSB_BOTTOM - geometry.yWarnLine}
+              fill="var(--status-alert)"
+              fillOpacity="0.09"
+            />
+          )}
+
+          {/* Freshness reference lines & left Y ticks */}
           {geometry.yFreshLine != null && (
             <g>
               <line
@@ -475,19 +896,19 @@ export function FitnessLoadChart({ wellness, days = 60 }: FitnessLoadChartProps)
                 y1={geometry.yFreshLine}
                 y2={geometry.yFreshLine}
                 stroke="var(--status-ok)"
-                strokeOpacity="0.45"
+                strokeOpacity="0.4"
                 strokeWidth="1"
                 strokeDasharray="3 3"
               />
               <text
-                x={VIEW_W - PAD_RIGHT - 2}
-                y={geometry.yFreshLine - 4}
+                x={PAD_LEFT - 6}
+                y={geometry.yFreshLine + 4}
                 textAnchor="end"
-                fontSize="10"
+                fontSize="11"
                 fill="var(--status-ok)"
                 className="chart-axis-text"
               >
-                Frais (+5)
+                +5
               </text>
             </g>
           )}
@@ -517,7 +938,7 @@ export function FitnessLoadChart({ wellness, days = 60 }: FitnessLoadChartProps)
                 y1={geometry.yWarnLine}
                 y2={geometry.yWarnLine}
                 stroke="var(--status-alert)"
-                strokeOpacity="0.4"
+                strokeOpacity="0.42"
                 strokeWidth="1"
                 strokeDasharray="3 3"
               />
@@ -531,42 +952,93 @@ export function FitnessLoadChart({ wellness, days = 60 }: FitnessLoadChartProps)
               >
                 -15
               </text>
-              <text
-                x={VIEW_W - PAD_RIGHT - 2}
-                y={geometry.yWarnLine + 11}
-                textAnchor="end"
-                fontSize="10"
-                fill="var(--status-alert)"
-                className="chart-axis-text"
-              >
-                Seuil fatigue (-15)
-              </text>
             </g>
           )}
 
-          {/* Freshness Bars */}
-          {series.map((pt, idx) => {
-            if (pt.tsb == null) return null;
-            const cx = geometry.xForIndex(idx);
-            const yVal = geometry.yForTsb(pt.tsb);
-            const barTop = Math.min(geometry.yZero, yVal);
-            const barH = Math.max(2, Math.abs(yVal - geometry.yZero));
-            const ptAnalysis = analyzeReadiness(pt.ctl, pt.atl, pt.rampRate);
-            const isActive = clampedIndex === idx;
-
-            return (
-              <rect
-                key={`tsb-${pt.id}`}
-                x={cx - geometry.tsbBarW / 2}
-                y={barTop}
-                width={geometry.tsbBarW}
-                height={barH}
-                rx={1.5}
-                fill={ptAnalysis.colorVar}
-                fillOpacity={isActive ? 1 : 0.8}
+          {/* Continuous 3-zone clipped TSB area & line */}
+          {geometry.tsbAreaPath && (
+            <>
+              <path
+                d={geometry.tsbAreaPath}
+                fill="var(--status-ok)"
+                fillOpacity="0.26"
+                clipPath={`url(#${tsbPosId})`}
               />
-            );
-          })}
+              <path
+                d={geometry.tsbAreaPath}
+                fill="var(--zone-strength)"
+                fillOpacity="0.26"
+                clipPath={`url(#${tsbMidId})`}
+              />
+              {geometry.yWarnLine != null && (
+                <path
+                  d={geometry.tsbAreaPath}
+                  fill="var(--status-alert)"
+                  fillOpacity="0.30"
+                  clipPath={`url(#${tsbAlertId})`}
+                />
+              )}
+            </>
+          )}
+
+          {geometry.tsbPath && (
+            <>
+              <path
+                d={geometry.tsbPath}
+                fill="none"
+                stroke="var(--status-ok)"
+                strokeWidth="2.2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                clipPath={`url(#${tsbPosId})`}
+              />
+              <path
+                d={geometry.tsbPath}
+                fill="none"
+                stroke="var(--zone-strength)"
+                strokeWidth="2.2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                clipPath={`url(#${tsbMidId})`}
+              />
+              {geometry.yWarnLine != null && (
+                <path
+                  d={geometry.tsbPath}
+                  fill="none"
+                  stroke="var(--status-alert)"
+                  strokeWidth="2.2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  clipPath={`url(#${tsbAlertId})`}
+                />
+              )}
+            </>
+          )}
+
+          {/* End-of-line value pill (Fraîcheur) */}
+          {geometry.tsbBadgeY != null && latest.tsb != null && (
+            <g pointerEvents="none">
+              <rect
+                x={pillX}
+                y={geometry.tsbBadgeY - 9.5}
+                width={40}
+                height={19}
+                rx={6}
+                fill={latestAnalysis.softColorVar}
+              />
+              <text
+                x={pillX + 20}
+                y={geometry.tsbBadgeY + 4}
+                textAnchor="middle"
+                fontSize="10.5"
+                fontWeight="700"
+                fill={latestAnalysis.colorVar}
+                className="chart-pill-text"
+              >
+                {formatSignedTsb(latest.tsb, 1)}
+              </text>
+            </g>
+          )}
 
           {/* X-axis Date Labels */}
           {geometry.xTickIndices.map((idx, pos) => {
@@ -581,7 +1053,7 @@ export function FitnessLoadChart({ wellness, days = 60 }: FitnessLoadChartProps)
                 x={x}
                 y={AXIS_Y}
                 textAnchor={anchor}
-                fontSize="12"
+                fontSize="11"
                 className="chart-axis-text"
               >
                 {formatDateFr(pt.id, 'short')}
@@ -590,7 +1062,7 @@ export function FitnessLoadChart({ wellness, days = 60 }: FitnessLoadChartProps)
           })}
 
           {/* Active Crosshair & Dots */}
-          {clampedIndex != null && activePoint && (
+          {clampedIndex != null && (
             <g pointerEvents="none">
               <line
                 x1={activeX}
@@ -619,62 +1091,22 @@ export function FitnessLoadChart({ wellness, days = 60 }: FitnessLoadChartProps)
                   strokeWidth="2"
                 />
               )}
+              {geometry.tsbCoords[clampedIndex] && (
+                <circle
+                  cx={geometry.tsbCoords[clampedIndex]!.x}
+                  cy={geometry.tsbCoords[clampedIndex]!.y}
+                  r="4.5"
+                  fill={shownAnalysis.colorVar}
+                  stroke="var(--surface)"
+                  strokeWidth="2"
+                />
+              )}
             </g>
           )}
-
-          {/* Interactive Hit Targets */}
-          {series.map((pt, idx) => {
-            const cx = geometry.xForIndex(idx);
-            const ptAnalysis = analyzeReadiness(pt.ctl, pt.atl, pt.rampRate);
-            return (
-              <rect
-                key={`hit-${pt.id}`}
-                x={Math.max(0, cx - geometry.hitW / 2)}
-                y={LOAD_TOP - 4}
-                width={geometry.hitW}
-                height={TSB_BOTTOM - LOAD_TOP + 10}
-                className="chart-hit-target"
-                tabIndex={0}
-                aria-label={`${formatDateFr(pt.id, 'medium')} · ${ptAnalysis.headline} · Condition ${pt.ctl != null ? Math.round(pt.ctl) : '—'}, Fatigue ${pt.atl != null ? Math.round(pt.atl) : '—'}, Fraîcheur ${formatSignedTsb(pt.tsb, 1)}`}
-                onPointerEnter={(e) => {
-                  if (e.pointerType === 'mouse') setActiveIndex(idx);
-                }}
-                onFocus={() => setActiveIndex(idx)}
-                onBlur={() => setActiveIndex(null)}
-                onClick={(e) => {
-                  e.stopPropagation();
-                  setActiveIndex((prev) => (prev === idx ? null : idx));
-                }}
-              />
-            );
-          })}
         </svg>
-
-        {activePoint && activeAnalysis && (
-          <div className={`chart-tooltip ${getTooltipAlign(activeXPct)}`} role="status">
-            <div className="chart-tooltip-title">
-              {formatDateFr(activePoint.id, 'short')} · {activeAnalysis.headline}
-            </div>
-            <div className="chart-tooltip-subtitle">
-              Condition {activePoint.ctl != null ? Math.round(activePoint.ctl) : '—'}, Fatigue{' '}
-              {activePoint.atl != null ? Math.round(activePoint.atl) : '—'} → Fraîcheur{' '}
-              <strong style={{ color: activeAnalysis.colorVar }}>
-                {formatSignedTsb(activePoint.tsb, 1)}
-              </strong>
-            </div>
-            {activePoint.sleepSecs != null && activePoint.sleepSecs > 0 && (
-              <div className="chart-tooltip-rows">
-                <div className="chart-tooltip-row">
-                  <span>Sommeil</span>
-                  <span className="chart-tooltip-val">{formatDuration(activePoint.sleepSecs)}</span>
-                </div>
-              </div>
-            )}
-          </div>
-        )}
       </div>
 
-      {/* 5. Panneau dépliable sobre */}
+      {/* 7. Panneau dépliable sobre */}
       <details className="readiness-guide">
         <summary className="readiness-guide-summary">
           <span>Comment lire ces indicateurs ?</span>
@@ -698,8 +1130,13 @@ export function FitnessLoadChart({ wellness, days = 60 }: FitnessLoadChartProps)
           <div className="readiness-guide-item">
             <span className="type-dot" style={{ background: 'var(--status-ok)', marginTop: 6 }} />
             <span>
-              <strong>Fraîcheur (TSB = Condition − Fatigue)</strong> : positif (+5 à +20), tu as
-              les jambes légères pour courir vite ; sous -15, lève le pied pour récupérer.
+              <strong>Fraîcheur (TSB = Condition − Fatigue)</strong> :{' '}
+              <strong style={{ color: 'var(--status-ok)' }}>vert</strong> dès que tu es équilibré
+              ou frais (+5 à +20 cible course),{' '}
+              <strong style={{ color: 'var(--zone-strength)' }}>bleu</strong> en phase productive
+              (-15 à -5) et{' '}
+              <strong style={{ color: 'var(--status-alert)' }}>rouge</strong> en surcharge (sous
+              -15).
             </span>
           </div>
         </div>
