@@ -253,6 +253,17 @@
   box-shadow: var(--shadow-sm);
 }
 
+[data-theme='dark'] .ex-compact-seg {
+  background: var(--bg);
+  border-color: var(--border);
+}
+
+[data-theme='dark'] .ex-compact-seg-btn.is-active {
+  background: var(--surface-elevated);
+  color: var(--text);
+  box-shadow: var(--shadow-sm), var(--surface-highlight);
+}
+
 .ex-compact-actions {
   display: inline-flex;
   align-items: center;
@@ -291,8 +302,9 @@
   position: fixed;
   inset: 0;
   z-index: calc(var(--z-modal) + 25);
-  background: rgba(15, 17, 19, 0.72);
-  backdrop-filter: blur(6px);
+  background: var(--backdrop-bg);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -306,7 +318,7 @@
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--radius-xl);
-  box-shadow: var(--shadow-lg);
+  box-shadow: var(--shadow-lg), var(--surface-highlight);
   display: flex;
   flex-direction: column;
   overflow: hidden;
@@ -335,6 +347,10 @@
   text-align: left;
   cursor: pointer;
   transition: border-color 0.18s ease, background-color 0.18s ease;
+}
+
+[data-theme='dark'] .ex-lightbox-legend-card:not(.is-active) {
+  border-color: transparent;
 }
 
 .ex-lightbox-legend-card:hover {
@@ -447,9 +463,11 @@
 }
 
 .fitness-ring-pct {
-  font-family: var(--font-mono);
-  font-size: 1.45rem;
+  font-family: var(--font-display);
+  font-variant-numeric: tabular-nums;
+  font-size: 1.55rem;
   font-weight: 800;
+  letter-spacing: -0.03em;
   line-height: 1.05;
   color: var(--text);
 }
@@ -494,16 +512,21 @@
 
 .fitness-chain-card {
   width: 100%;
-  padding: 12px 14px;
-  border-radius: var(--radius-md);
+  padding: 13px 14px;
+  border-radius: 16px;
   border: 1px solid var(--border);
   background: var(--surface);
+  box-shadow: var(--shadow-sm), var(--surface-highlight);
   text-align: left;
   display: flex;
   flex-direction: column;
   gap: 8px;
   cursor: pointer;
-  transition: border-color 0.16s ease, box-shadow 0.16s ease, background-color 0.16s ease;
+  transition: border-color 0.16s ease, box-shadow 0.16s ease, background-color 0.16s ease, transform 0.12s ease;
+}
+
+.fitness-chain-card:active {
+  transform: scale(0.985);
 }
 
 .fitness-chain-card:hover {
@@ -514,7 +537,7 @@
 .fitness-chain-card.is-selected {
   border-color: var(--accent);
   background: var(--surface);
-  box-shadow: var(--shadow-sm);
+  box-shadow: var(--shadow-sm), var(--surface-highlight);
 }
 
 .fitness-chain-top {
@@ -589,12 +612,20 @@
   align-items: center;
   gap: 12px;
   padding: 10px;
-  border-radius: var(--radius-md);
+  border-radius: 14px;
   border: 1px solid var(--border);
   background: var(--surface-2);
   text-align: left;
   cursor: pointer;
-  transition: border-color 0.16s ease, background-color 0.16s ease;
+  transition: border-color 0.16s ease, background-color 0.16s ease, transform 0.12s ease;
+}
+
+[data-theme='dark'] .fitness-ex-row {
+  border-color: transparent;
+}
+
+.fitness-ex-row:active {
+  transform: scale(0.985);
 }
 
 .fitness-ex-row:hover {

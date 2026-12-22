@@ -311,7 +311,7 @@ export function StrengthView({
                 <div className="strength-plan-actions">
                   <button
                     type="button"
-                    className="btn btn-primary"
+                    className="btn btn-strength"
                     onClick={launchNextPlanSession}
                   >
                     <Play size={16} />
@@ -429,7 +429,7 @@ export function StrengthView({
                     <div className="strength-routine-footer">
                       <button
                         type="button"
-                        className="btn btn-primary"
+                        className="btn btn-strength"
                         onClick={() => launchRoutine(routine)}
                       >
                         <Play size={15} />
@@ -624,7 +624,7 @@ export function StrengthView({
                       </button>
                       <button
                         type="button"
-                        className="btn btn-primary btn-sm"
+                        className="btn btn-strength btn-sm"
                         onClick={() => launchSingleExercise(ex)}
                       >
                         <Play size={14} />
@@ -667,50 +667,54 @@ export function StrengthView({
         >
           <div className="modal-panel">
             <div className="modal-header">
-              <div>
-                <div className="strength-ex-badges" style={{ marginBottom: 6 }}>
+              <div style={{ minWidth: 0, flex: 1 }}>
+                <div className="modal-kicker-row" style={{ marginBottom: 6 }}>
                   <span
-                    className={`badge ${
-                      detailExercise.priority === 'core_rehab' ? 'badge-accent' : 'badge-strength'
+                    className={`modal-kicker-label ${
+                      detailExercise.priority === 'core_rehab' ? 'is-run' : 'is-strength'
                     }`}
                   >
-                    {detailExercise.priority === 'core_rehab' ? 'Réhab' : 'Chaîne Coureur'}
-                  </span>
-                  <span className="badge">
-                    {MUSCLE_GROUP_META[detailExercise.muscleGroup].label}
+                    <span
+                      className={`type-dot ${
+                        detailExercise.priority === 'core_rehab' ? 'type-dot-run' : 'type-dot-strength'
+                      }`}
+                      aria-hidden="true"
+                    />
+                    {detailExercise.priority === 'core_rehab' ? 'Réhab' : 'Chaîne Coureur'} ·{' '}
+                    {MUSCLE_GROUP_META[detailExercise.muscleGroup].shortLabel}
                   </span>
                 </div>
                 <h2 className="card-title">{detailExercise.name}</h2>
               </div>
               <button
                 type="button"
-                className="icon-btn"
+                className="modal-close-btn"
                 onClick={() => setDetailExercise(null)}
                 aria-label="Fermer la fiche exercice"
               >
-                <X size={18} />
+                <X size={17} />
               </button>
             </div>
 
             <div className="modal-body">
               <ExerciseIllustration exercise={detailExercise} animate />
 
-              <div className="card-subtle strength-detail-specs">
+              <div className="modal-section strength-detail-specs">
                 <div>
                   <span className="card-kicker">Prescription</span>
-                  <div className="mono">
+                  <div className="tabular" style={{ fontFamily: 'var(--font-display)', fontWeight: 700, fontSize: '1rem', marginTop: 2 }}>
                     {detailExercise.setsDefault} × {detailExercise.repsDefault}
                   </div>
                 </div>
                 <div>
-                  <span className="card-kicker">Tempo & Repos</span>
-                  <div className="mono">
+                  <span className="card-kicker">Tempo &amp; Repos</span>
+                  <div className="tabular" style={{ fontFamily: 'var(--font-display)', fontWeight: 700, fontSize: '1rem', marginTop: 2 }}>
                     {detailExercise.tempo.label} · {detailExercise.restSec}s
                   </div>
                 </div>
                 <div>
                   <span className="card-kicker">Matériel</span>
-                  <div>{detailExercise.equipment}</div>
+                  <div style={{ fontSize: '0.88rem', fontWeight: 600, marginTop: 2 }}>{detailExercise.equipment}</div>
                 </div>
               </div>
 
@@ -756,7 +760,7 @@ export function StrengthView({
               </button>
               <button
                 type="button"
-                className="btn btn-primary"
+                className="btn btn-strength"
                 onClick={() => launchSingleExercise(detailExercise)}
               >
                 <Play size={15} />

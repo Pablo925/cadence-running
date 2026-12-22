@@ -510,11 +510,11 @@ export function ExerciseIllustration({
               </div>
               <button
                 type="button"
-                className="icon-btn"
+                className="modal-close-btn"
                 onClick={() => setLightboxOpen(false)}
                 aria-label="Fermer l'aperçu agrandi"
               >
-                <X size={18} />
+                <X size={17} />
               </button>
             </div>
 

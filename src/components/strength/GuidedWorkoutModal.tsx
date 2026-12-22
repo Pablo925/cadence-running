@@ -360,8 +360,8 @@ export function GuidedWorkoutModal({
         <div className="modal-panel">
           <div className="modal-header">
             <h2 className="card-title">Aucun exercice disponible</h2>
-            <button type="button" className="icon-btn" onClick={onClose} aria-label="Fermer">
-              <X size={18} />
+            <button type="button" className="modal-close-btn" onClick={onClose} aria-label="Fermer">
+              <X size={17} />
             </button>
           </div>
           <div className="modal-body">
@@ -525,10 +525,13 @@ export function GuidedWorkoutModal({
     <div className="modal-backdrop" role="dialog" aria-modal="true" aria-label={title}>
       <div className="modal-panel guided-modal-panel">
         <div className="modal-header">
-          <div className="guided-header-text">
-            <div className="guided-kicker-row">
-              <span className="badge badge-strength">{title}</span>
-              <span className="mono guided-step-counter">
+          <div className="guided-header-text" style={{ flex: 1 }}>
+            <div className="modal-kicker-row" style={{ marginBottom: 6 }}>
+              <span className="modal-kicker-label is-strength">
+                <span className="type-dot type-dot-strength" aria-hidden="true" />
+                {title}
+              </span>
+              <span className="overview-status-chip tabular">
                 {showFinishStep
                   ? 'Bilan'
                   : `${currentIndex + 1}/${resolvedEntries.length}`}
@@ -539,8 +542,8 @@ export function GuidedWorkoutModal({
               <p className="guided-subtitle">{groupMeta.label} · {currentEx.targetAreaLabel}</p>
             )}
           </div>
-          <button type="button" className="icon-btn" onClick={requestClose} aria-label="Fermer le mode guidé">
-            <X size={18} />
+          <button type="button" className="modal-close-btn" onClick={requestClose} aria-label="Fermer le mode guidé">
+            <X size={17} />
           </button>
         </div>
 

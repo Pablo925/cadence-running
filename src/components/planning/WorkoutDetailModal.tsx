@@ -2,13 +2,8 @@ import { useEffect, useMemo } from 'react';
 import {
   Calendar,
   CheckCircle2,
-  Dumbbell,
-  Flag,
   MessageSquare,
-  Mountain,
   Play,
-  Route,
-  StickyNote,
   Target,
   X,
 } from 'lucide-react';
@@ -158,52 +153,62 @@ export function WorkoutDetailModal({
         aria-labelledby="workout-modal-title"
       >
         <div className="modal-header">
-          <div style={{ minWidth: 0 }}>
-            <div className="planning-pill-row">
-              {isRace && (
-                <span className="badge badge-race">
-                  <Flag size={13} aria-hidden="true" />
-                  {event.category === 'RACE_A' ? 'Objectif A' : 'Course'}
-                </span>
-              )}
-              {isHoliday && (
-                <span className="badge badge-holiday">
-                  <Mountain size={13} aria-hidden="true" />
-                  Repère
-                </span>
-              )}
-              {isNote && (
-                <span className="badge badge-ok">
-                  <StickyNote size={13} aria-hidden="true" />
-                  Note
-                </span>
-              )}
-              {isStrength && (
-                <span className="badge badge-strength">
-                  <Dumbbell size={13} aria-hidden="true" />
-                  Renfo
-                </span>
-              )}
-              {isRun && (
-                <span className={`badge ${isSyntheticCompletedOnly ? 'badge-ok' : 'badge-accent'}`}>
-                  <Route size={13} aria-hidden="true" />
-                  {isSyntheticCompletedOnly ? 'Réalisée' : 'Course'}
-                </span>
-              )}
-              <span className="badge mono">{countdownLabel}</span>
-              {isCompleted && !isSyntheticCompletedOnly && (
-                <span className="badge badge-ok">
-                  <CheckCircle2 size={13} aria-hidden="true" />
-                  Réalisé
-                </span>
-              )}
+          <div style={{ minWidth: 0, flex: 1 }}>
+            <div className="modal-kicker-row">
+              <span
+                className={`modal-kicker-label ${
+                  isRace
+                    ? 'is-race'
+                    : isHoliday
+                      ? 'is-holiday'
+                      : isNote
+                        ? 'is-done'
+                        : isStrength
+                          ? 'is-strength'
+                          : isSyntheticCompletedOnly
+                            ? 'is-done'
+                            : 'is-run'
+                }`}
+              >
+                <span
+                  className={`type-dot ${
+                    isRace
+                      ? 'type-dot-race'
+                      : isHoliday
+                        ? 'type-dot-holiday'
+                        : isNote
+                          ? 'type-dot-note'
+                          : isStrength
+                            ? 'type-dot-strength'
+                            : isSyntheticCompletedOnly
+                              ? 'type-dot-done'
+                              : 'type-dot-run'
+                  }`}
+                  aria-hidden="true"
+                />
+                {isRace
+                  ? event.category === 'RACE_A'
+                    ? 'Objectif A'
+                    : 'Course'
+                  : isHoliday
+                    ? 'Repère'
+                    : isNote
+                      ? 'Note'
+                      : isStrength
+                        ? 'Renfo'
+                        : isSyntheticCompletedOnly
+                          ? 'Réalisée'
+                          : 'Course'}
+                {isCompleted && !isSyntheticCompletedOnly ? ' · Réalisé' : ''}
+              </span>
+              <span className="overview-status-chip tabular">{countdownLabel}</span>
             </div>
 
             <h2 id="workout-modal-title" className="workout-modal-title">
               {event.name}
             </h2>
-            <p className="view-subtitle" style={{ marginTop: 4 }}>
-              <Calendar size={14} style={{ display: 'inline', verticalAlign: '-2px', marginRight: 6 }} />
+            <p className="view-subtitle" style={{ marginTop: 4, fontSize: '0.84rem' }}>
+              <Calendar size={13} style={{ display: 'inline', verticalAlign: '-2px', marginRight: 6, opacity: 0.8 }} />
               {formatDateFr(event.start_date_local, 'long')}
               {timeLabel ? ` · ${timeLabel}` : ''}
               {isHoliday && endDateIso && endDateIso !== eventDateIso
@@ -214,12 +219,11 @@ export function WorkoutDetailModal({
 
           <button
             type="button"
-            className="icon-btn"
-            style={{ width: 44, height: 44, flexShrink: 0 }}
+            className="modal-close-btn"
             onClick={onClose}
             aria-label="Fermer la modale"
           >
-            <X size={18} />
+            <X size={17} />
           </button>
         </div>
 
@@ -248,7 +252,7 @@ export function WorkoutDetailModal({
                 </div>
                 <div className="workout-modal-stat">
                   <span className="workout-modal-stat-label">Cible</span>
-                  <span className="workout-modal-stat-val" style={{ fontSize: '0.86rem' }}>
+                  <span className="workout-modal-stat-val" style={{ fontSize: '0.88rem' }}>
                     {formatTargetLabel(event.target)}
                   </span>
                 </div>
@@ -262,10 +266,10 @@ export function WorkoutDetailModal({
               )}
 
               {segments.length > 0 && (
-                <div className="card card-compact">
-                  <div className="card-header" style={{ marginBottom: 10 }}>
+                <div className="modal-section">
+                  <div className="modal-kicker-row">
                     <h3 className="card-title">Blocs</h3>
-                    <span className="badge mono">{segments.length} blocs</span>
+                    <span className="overview-status-chip tabular">{segments.length} blocs</span>
                   </div>
                   <WorkoutProfileChart segments={segments} />
                 </div>
@@ -279,25 +283,24 @@ export function WorkoutDetailModal({
                   <div className="workout-segments-list">
                     {segments.map((seg, idx) => (
                       <div key={seg.id || `seg-${idx}`} className="workout-segment-row">
-                        <div className="workout-segment-left">
-                          <span
-                            className="workout-segment-swatch"
-                            style={{ backgroundColor: seg.colorVar }}
-                            aria-hidden="true"
-                          />
-                          <div style={{ minWidth: 0 }}>
-                            <div className="workout-segment-name">{seg.label}</div>
-                          </div>
-                        </div>
-                        <div className="workout-segment-right mono">
-                          {seg.durationSecs > 0 && <span>{formatDuration(seg.durationSecs)}</span>}
-                          {seg.distanceMeters > 0 && (
-                            <span>· {formatDistanceKm(seg.distanceMeters, 2)}</span>
-                          )}
-                          {seg.targetText && (
-                            <span className="badge">{seg.targetText}</span>
+                        <span
+                          className="workout-segment-swatch"
+                          style={{ backgroundColor: seg.colorVar }}
+                          aria-hidden="true"
+                        />
+                        <div className="workout-segment-main">
+                          <div className="workout-segment-name">{seg.label}</div>
+                          {(seg.durationSecs > 0 || seg.distanceMeters > 0) && (
+                            <div className="workout-segment-sub tabular">
+                              {seg.durationSecs > 0 ? formatDuration(seg.durationSecs) : ''}
+                              {seg.durationSecs > 0 && seg.distanceMeters > 0 ? ' · ' : ''}
+                              {seg.distanceMeters > 0 ? formatDistanceKm(seg.distanceMeters, 2) : ''}
+                            </div>
                           )}
                         </div>
+                        {seg.targetText && (
+                          <span className="workout-segment-target tabular">{seg.targetText}</span>
+                        )}
                       </div>
                     ))}
                   </div>
@@ -335,7 +338,7 @@ export function WorkoutDetailModal({
               </div>
 
               {segments.length > 0 && (
-                <div className="card card-compact">
+                <div className="modal-section">
                   <WorkoutProfileChart segments={segments} />
                 </div>
               )}
@@ -493,22 +496,16 @@ export function WorkoutDetailModal({
 
           {/* COMPARISON: PLANNED VS REALIZED (OR REALIZED-ONLY SUMMARY) */}
           {matchingActivity && (
-            <div className="card card-compact">
-              <div className="card-header" style={{ marginBottom: 10 }}>
+            <div className="modal-section">
+              <div className="modal-kicker-row">
                 <div>
                   <div
-                    className="card-kicker"
-                    style={{
-                      color: 'var(--status-ok)',
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      gap: 6,
-                    }}
+                    className="modal-kicker-label is-done"
                   >
                     <span className="type-dot type-dot-done" aria-hidden="true" />
                     {isSyntheticCompletedOnly ? 'Activité enregistrée' : 'Prévu vs Réalisé'}
                   </div>
-                  <h3 className="card-title">{matchingActivity.name}</h3>
+                  <h3 className="card-title" style={{ marginTop: 4 }}>{matchingActivity.name}</h3>
                 </div>
                 <span className="badge badge-ok">{matchingActivity.type}</span>
               </div>
@@ -640,7 +637,7 @@ export function WorkoutDetailModal({
           {isStrength && onOpenStrengthEvent && (
             <button
               type="button"
-              className="btn btn-primary"
+              className="btn btn-strength"
               style={{ minHeight: 44 }}
               onClick={handleOpenStrength}
             >

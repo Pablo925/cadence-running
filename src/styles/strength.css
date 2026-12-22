@@ -430,9 +430,15 @@
   display: flex;
   gap: 6px;
   overflow-x: auto;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
   padding: 10px 20px;
   border-bottom: 1px solid var(--border);
   background: var(--surface-2);
+}
+
+.guided-step-strip::-webkit-scrollbar {
+  display: none;
 }
 
 .guided-step-pill {
@@ -1045,3 +1051,43 @@
   color: var(--accent-text);
 }
 
+/* Obsidian Track — Dark Borderless Tonal Polish (Strength View & Guided Modal) */
+[data-theme='dark'] .strength-routine-item-btn,
+[data-theme='dark'] .strength-log-row {
+  background: var(--surface-2);
+  border-color: transparent;
+}
+
+.strength-routine-item-btn:active {
+  transform: scale(0.985);
+}
+
+[data-theme='dark'] .strength-plan-ex-chip,
+[data-theme='dark'] .strength-protocol-toggle {
+  border-color: transparent;
+}
+
+[data-theme='dark'] .guided-step-strip {
+  background: var(--bg);
+}
+
+[data-theme='dark'] .guided-step-pill:not(.is-active):not(.is-done) {
+  background: var(--surface-2);
+  border-color: transparent;
+}
+
+[data-theme='dark'] .guided-cue-card,
+[data-theme='dark'] .guided-tempo-readout:not(.is-running),
+[data-theme='dark'] .guided-pref-btn:not(.is-active) {
+  border-color: transparent;
+}
+
+.guided-cue-card {
+  border-radius: 14px;
+}
+
+[data-theme='dark'] .guided-set-pill:not(.is-checked),
+[data-theme='dark'] .guided-pain-btn:not(.is-selected) {
+  background: var(--surface);
+  border-color: transparent;
+}

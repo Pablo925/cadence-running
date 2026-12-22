@@ -20,7 +20,6 @@ import {
   Mountain,
   Play,
   Route,
-  StickyNote,
   X,
 } from 'lucide-react';
 import type { Activity, AppTab, CalendarEvent, WellnessEntry } from '../types/training';
@@ -1778,13 +1777,15 @@ export function OverviewView({
       {/* 5. Latest Coach Note / Wellness Note + Check-in Shortcut */}
       <section className="card overview-coach-card" aria-label="Bilan et consigne coach">
         <div className="overview-coach-body">
-          <div className="planning-pill-row">
-            <span className="badge badge-ok">
-              <StickyNote size={13} aria-hidden="true" />
+          <div className="overview-kicker-row">
+            <span className="overview-kicker-label is-done">
+              <span className="type-dot is-done" aria-hidden="true" />
               {latestCoachBrief?.kind === 'wellness' ? 'Dernier ressenti' : 'Bilan Coach'}
             </span>
             {latestCoachBrief && (
-              <span className="badge mono">{formatDateFr(latestCoachBrief.dateIso, 'medium')}</span>
+              <span className="overview-status-chip tabular">
+                {formatDateFr(latestCoachBrief.dateIso, 'medium')}
+              </span>
             )}
           </div>
 

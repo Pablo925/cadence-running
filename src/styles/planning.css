@@ -1044,14 +1044,15 @@
 }
 
 /* ==========================================================================
-   Workout Detail Modal
+   Workout Detail Modal (Obsidian Track)
    ========================================================================== */
 
 .workout-modal-title {
   font-family: var(--font-display);
-  font-size: 1.2rem;
+  font-size: 1.22rem;
   font-weight: 700;
-  line-height: 1.25;
+  letter-spacing: -0.025em;
+  line-height: 1.22;
   color: var(--text);
   margin-top: 6px;
 }
@@ -1059,87 +1060,113 @@
 .workout-modal-stats {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 10px;
+  gap: 8px;
 }
 
 @media (min-width: 560px) {
   .workout-modal-stats {
     grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 10px;
   }
 }
 
 .workout-modal-stat {
-  padding: 11px 12px;
-  border-radius: 12px;
+  padding: 12px 13px;
+  border-radius: 14px;
   background: var(--surface-2);
   border: 1px solid var(--border);
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 3px;
+}
+
+[data-theme='dark'] .workout-modal-stat {
+  border-color: transparent;
 }
 
 .workout-modal-stat-label {
-  font-size: 0.72rem;
+  font-size: 0.66rem;
   font-weight: 600;
   text-transform: uppercase;
-  letter-spacing: 0.05em;
-  color: var(--text-secondary);
+  letter-spacing: 0.06em;
+  color: var(--text-muted);
 }
 
 .workout-modal-stat-val {
-  font-family: var(--font-mono);
-  font-size: 0.96rem;
+  font-family: var(--font-display);
+  font-variant-numeric: tabular-nums;
+  font-size: 1.04rem;
   font-weight: 700;
+  letter-spacing: -0.02em;
   color: var(--text);
+  line-height: 1.15;
 }
 
 .workout-segments-list {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 7px;
 }
 
 .workout-segment-row {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 10px;
+  gap: 11px;
   padding: 10px 12px;
-  border-radius: 12px;
+  border-radius: 14px;
   background: var(--surface-2);
   border: 1px solid var(--border);
   min-width: 0;
 }
 
-.workout-segment-left {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  min-width: 0;
+[data-theme='dark'] .workout-segment-row {
+  border-color: transparent;
 }
 
 .workout-segment-swatch {
-  width: 8px;
-  height: 22px;
-  border-radius: 4px;
+  width: 4px;
+  align-self: stretch;
+  min-height: 28px;
+  border-radius: 999px;
   flex-shrink: 0;
+}
+
+.workout-segment-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
 }
 
 .workout-segment-name {
-  font-size: 0.86rem;
+  font-size: 0.88rem;
   font-weight: 600;
   color: var(--text);
+  line-height: 1.25;
 }
 
-.workout-segment-right {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 8px;
-  font-size: 0.82rem;
+.workout-segment-sub {
+  font-size: 0.76rem;
   color: var(--text-secondary);
+  line-height: 1.25;
+}
+
+.workout-segment-target {
   flex-shrink: 0;
+  padding: 4px 9px;
+  border-radius: var(--radius-pill);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: var(--text);
+  white-space: nowrap;
+}
+
+[data-theme='dark'] .workout-segment-target {
+  border-color: transparent;
 }
 
 .workout-compare-grid {
@@ -1155,41 +1182,52 @@
 }
 
 .workout-compare-item {
-  padding: 9px 11px;
-  border-radius: 10px;
-  background: var(--surface-2);
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--surface);
   border: 1px solid var(--border);
   display: flex;
   flex-direction: column;
   gap: 2px;
 }
 
+[data-theme='dark'] .workout-compare-item {
+  border-color: transparent;
+}
+
 .workout-compare-label {
-  font-size: 0.72rem;
-  color: var(--text-secondary);
+  font-size: 0.7rem;
+  font-weight: 600;
+  color: var(--text-muted);
 }
 
 .workout-compare-val {
-  font-family: var(--font-mono);
-  font-size: 0.88rem;
+  font-family: var(--font-display);
+  font-variant-numeric: tabular-nums;
+  font-size: 0.94rem;
   font-weight: 700;
+  letter-spacing: -0.02em;
   color: var(--text);
 }
 
 .workout-strength-list {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 7px;
 }
 
 .workout-strength-ex {
   padding: 11px 13px;
-  border-radius: 12px;
-  background: var(--surface);
+  border-radius: 14px;
+  background: var(--surface-2);
   border: 1px solid var(--border);
   display: flex;
   flex-direction: column;
   gap: 4px;
+}
+
+[data-theme='dark'] .workout-strength-ex {
+  border-color: transparent;
 }
 
 .workout-strength-ex-title {
@@ -1204,8 +1242,8 @@
 .workout-strength-ex-meta {
   display: flex;
   flex-wrap: wrap;
-  gap: 10px;
-  font-size: 0.78rem;
+  gap: 8px;
+  font-size: 0.77rem;
   color: var(--text-secondary);
   padding-left: 15px;
 }

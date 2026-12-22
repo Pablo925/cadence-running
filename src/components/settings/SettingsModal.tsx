@@ -130,11 +130,11 @@ function SettingsModalContent({ onClose }: { onClose: () => void }) {
           </h2>
           <button
             type="button"
-            className="icon-btn"
+            className="modal-close-btn"
             onClick={onClose}
             aria-label="Fermer les paramètres"
           >
-            <X size={18} />
+            <X size={17} />
           </button>
         </header>
 

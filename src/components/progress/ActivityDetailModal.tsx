@@ -2,7 +2,6 @@ import { useEffect, useState, type FormEvent } from 'react';
 import {
   Activity as ActivityIcon,
   Calendar,
-  CheckCircle2,
   Clock,
   MessageSquare,
   Send,
@@ -334,33 +333,31 @@ export function ActivityDetailModal({
     >
       <div className="modal-panel">
         <div className="modal-header">
-          <div className="activity-modal-header-main">
-            <div className="activity-modal-badges">
-              <span className="badge badge-accent">{getSportLabel(activity.type)}</span>
-              {plannedEvent && (
-                <span className="badge badge-ok">
-                  <CheckCircle2 size={12} aria-hidden="true" />
-                  Associée
-                </span>
-              )}
+          <div className="activity-modal-header-main" style={{ flex: 1 }}>
+            <div className="modal-kicker-row">
+              <span className="modal-kicker-label is-run">
+                <span className="type-dot type-dot-run" aria-hidden="true" />
+                {getSportLabel(activity.type)}
+                {plannedEvent ? ' · Associée' : ''}
+              </span>
             </div>
 
             <h2 id="activity-modal-title">{activity.name}</h2>
 
             <div className="activity-modal-meta">
               <span className="activity-modal-meta-item">
-                <Calendar size={14} aria-hidden="true" />
+                <Calendar size={13} aria-hidden="true" />
                 {formatDateFr(activity.start_date_local, 'long')}
               </span>
               {timeLabel && (
-                <span className="activity-modal-meta-item mono">
-                  <Clock size={14} aria-hidden="true" />
+                <span className="activity-modal-meta-item tabular">
+                  <Clock size={13} aria-hidden="true" />
                   {timeLabel}
                 </span>
               )}
               {activity.device_name && (
                 <span className="activity-modal-meta-item">
-                  <Watch size={14} aria-hidden="true" />
+                  <Watch size={13} aria-hidden="true" />
                   {activity.device_name}
                 </span>
               )}
@@ -369,11 +366,11 @@ export function ActivityDetailModal({
 
           <button
             type="button"
-            className="icon-btn"
+            className="modal-close-btn"
             onClick={onClose}
             aria-label="Fermer les détails de l'activité"
           >
-            <X size={18} />
+            <X size={17} />
           </button>
         </div>
 
@@ -382,47 +379,47 @@ export function ActivityDetailModal({
           <div className="activity-metrics-grid" aria-label="Métriques de la sortie">
             <div className="activity-metric-tile">
               <span className="activity-metric-label">Distance</span>
-              <span className="activity-metric-val mono">
+              <span className="activity-metric-val tabular">
                 {formatDistanceKm(activity.distance, 2)}
               </span>
             </div>
 
             <div className="activity-metric-tile">
               <span className="activity-metric-label">Durée</span>
-              <span className="activity-metric-val mono">
+              <span className="activity-metric-val tabular">
                 {formatDuration(actualDurationSecs)}
               </span>
             </div>
 
             <div className="activity-metric-tile">
               <span className="activity-metric-label">Allure moy.</span>
-              <span className="activity-metric-val mono">
+              <span className="activity-metric-val tabular">
                 {formatPaceFromSpeed(activity.average_speed)}
               </span>
             </div>
 
             <div className="activity-metric-tile">
               <span className="activity-metric-label">Allure GAP</span>
-              <span className="activity-metric-val mono">
+              <span className="activity-metric-val tabular">
                 {formatPaceFromSpeed(activity.gap)}
               </span>
             </div>
 
             <div className="activity-metric-tile">
               <span className="activity-metric-label">FC moy / max</span>
-              <span className="activity-metric-val mono">{hrDisplay}</span>
+              <span className="activity-metric-val tabular">{hrDisplay}</span>
             </div>
 
             <div className="activity-metric-tile">
               <span className="activity-metric-label">Cadence</span>
-              <span className="activity-metric-val mono">
+              <span className="activity-metric-val tabular">
                 {formatCadenceLabel(activity.average_cadence)}
               </span>
             </div>
 
             <div className="activity-metric-tile">
               <span className="activity-metric-label">Dénivelé D+</span>
-              <span className="activity-metric-val mono">
+              <span className="activity-metric-val tabular">
                 {activity.total_elevation_gain != null
                   ? `${Math.round(activity.total_elevation_gain)} m`
                   : '—'}
@@ -431,7 +428,7 @@ export function ActivityDetailModal({
 
             <div className="activity-metric-tile">
               <span className="activity-metric-label">Charge TSS</span>
-              <span className="activity-metric-val mono">
+              <span className="activity-metric-val tabular">
                 {activity.icu_training_load != null
                   ? `${Math.round(activity.icu_training_load)}`
                   : '—'}
@@ -441,7 +438,7 @@ export function ActivityDetailModal({
             {activity.average_stride != null && activity.average_stride > 0 && (
               <div className="activity-metric-tile">
                 <span className="activity-metric-label">Foulée</span>
-                <span className="activity-metric-val mono">
+                <span className="activity-metric-val tabular">
                   {activity.average_stride.toFixed(2).replace('.', ',')} m
                 </span>
               </div>
@@ -450,7 +447,7 @@ export function ActivityDetailModal({
             {activity.decoupling != null && (
               <div className="activity-metric-tile">
                 <span className="activity-metric-label">Découplage aéro</span>
-                <span className="activity-metric-val mono">
+                <span className="activity-metric-val tabular">
                   {activity.decoupling.toFixed(1).replace('.', ',')} %
                 </span>
               </div>

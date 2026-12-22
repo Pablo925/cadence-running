@@ -306,6 +306,17 @@
   box-shadow: var(--shadow-sm);
 }
 
+[data-theme='dark'] .segmented {
+  background: var(--bg);
+  border-color: var(--border);
+}
+
+[data-theme='dark'] .segmented-btn.is-active {
+  background: var(--surface-elevated);
+  color: var(--text);
+  box-shadow: var(--shadow-sm), var(--surface-highlight);
+}
+
 .chip-row {
   display: flex;
   flex-wrap: wrap;
@@ -324,7 +335,11 @@
   color: var(--text-secondary);
   font-size: 0.81rem;
   font-weight: 600;
-  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease, transform 0.12s ease;
+}
+
+.chip:active {
+  transform: scale(0.96);
 }
 
 .chip:hover {
@@ -336,6 +351,17 @@
   background: var(--text);
   color: var(--bg);
   border-color: var(--text);
+}
+
+[data-theme='dark'] .chip {
+  background: var(--surface-2);
+  border-color: transparent;
+}
+
+[data-theme='dark'] .chip.is-active {
+  background: var(--accent-soft);
+  color: var(--accent);
+  border-color: color-mix(in srgb, var(--accent) 42%, transparent);
 }
 
 /* Form Controls */
@@ -482,6 +508,94 @@
   gap: 10px;
 }
 
+@media (max-width: 520px) {
+  .modal-footer .btn {
+    flex: 1;
+  }
+}
+
+/* Shared Inner Modal Primitives (Obsidian Track) */
+.modal-close-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  color: var(--text-secondary);
+  flex-shrink: 0;
+  transition: transform 0.12s ease, color 0.15s ease, background-color 0.15s ease;
+}
+
+[data-theme='dark'] .modal-close-btn {
+  border-color: transparent;
+}
+
+.modal-close-btn:hover {
+  color: var(--text);
+  background: var(--surface-elevated);
+}
+
+.modal-close-btn:active {
+  transform: scale(0.94);
+}
+
+.modal-kicker-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+}
+
+.modal-kicker-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.69rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--text-secondary);
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.modal-kicker-label.is-run,
+.modal-kicker-label.is-race {
+  color: var(--accent);
+}
+
+.modal-kicker-label.is-strength {
+  color: var(--zone-strength);
+}
+
+.modal-kicker-label.is-done {
+  color: var(--status-ok);
+}
+
+.modal-kicker-label.is-holiday {
+  color: var(--session-holiday);
+}
+
+.modal-section {
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  padding: 14px 15px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+[data-theme='dark'] .modal-section {
+  border-color: transparent;
+}
+
 @media (min-width: 680px) {
   .modal-backdrop {
     align-items: center;
@@ -599,9 +713,13 @@
   align-items: flex-start;
   gap: 10px;
   padding: 10px 12px;
-  border-radius: 10px;
+  border-radius: 12px;
   background: var(--surface-2);
   border: 1px solid var(--border);
+}
+
+[data-theme='dark'] .sd-step-item {
+  border-color: transparent;
 }
 
 .sd-root.is-compact .sd-step-item {
@@ -621,6 +739,10 @@
   place-items: center;
   flex-shrink: 0;
   margin-top: 1px;
+}
+
+[data-theme='dark'] .sd-step-num {
+  border-color: transparent;
 }
 
 .sd-step-content {

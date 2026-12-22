@@ -138,9 +138,11 @@
 }
 
 .pain-score-value {
-  font-family: var(--font-mono);
-  font-size: 1.28rem;
-  font-weight: 700;
+  font-family: var(--font-display);
+  font-variant-numeric: tabular-nums;
+  font-size: 1.32rem;
+  font-weight: 800;
+  letter-spacing: -0.025em;
   line-height: 1;
   min-width: 44px;
   text-align: right;
@@ -770,9 +772,11 @@
 }
 
 .biometrics-stat-val {
-  font-family: var(--font-mono);
-  font-size: 1.25rem;
-  font-weight: 700;
+  font-family: var(--font-display);
+  font-variant-numeric: tabular-nums;
+  font-size: 1.3rem;
+  font-weight: 800;
+  letter-spacing: -0.025em;
   color: var(--text);
   line-height: 1.15;
 }
@@ -837,3 +841,35 @@
   color: var(--text);
 }
 
+/* Obsidian Track — Dark Tonal Polish (SettingsModal & Health View) */
+.settings-section {
+  background: var(--surface-2);
+  border-radius: 16px;
+}
+
+[data-theme='dark'] .settings-section {
+  border-color: transparent;
+}
+
+.settings-status-card {
+  background: var(--surface);
+}
+
+[data-theme='dark'] .journal-entry-card {
+  background: var(--surface-2);
+  border-color: transparent;
+}
+
+.journal-entry-card {
+  border-radius: 14px;
+}
+
+[data-theme='dark'] .stiffness-btn:not(.is-active),
+[data-theme='dark'] .wellness-pill-btn:not(.is-active) {
+  border-color: transparent;
+}
+
+.stiffness-btn:active,
+.wellness-pill-btn:active {
+  transform: scale(0.97);
+}
