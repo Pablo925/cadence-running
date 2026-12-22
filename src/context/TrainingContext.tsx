@@ -690,8 +690,8 @@ export function TrainingProvider({ children }: { children: ReactNode }) {
         comments: serializedComments,
         ...(maxPain >= 0
           ? {
-              injury:
-                maxPain <= 1 ? 0 : maxPain <= 2 ? 1 : maxPain <= 3 ? 2 : maxPain <= 5 ? 3 : 4,
+              // Intervals.icu accepts injury values in [1..4] (0 triggers HTTP 422).
+              injury: maxPain <= 1 ? 1 : maxPain <= 3 ? 2 : maxPain <= 5 ? 3 : 4,
             }
           : {}),
       };

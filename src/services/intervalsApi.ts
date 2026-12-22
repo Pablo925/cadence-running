@@ -212,6 +212,11 @@ export async function saveWellnessEntry(
   dateIso: string,
   patch: Partial<WellnessEntry>
 ): Promise<WellnessEntry> {
+  const sanitizedPatch: Partial<WellnessEntry> = { ...patch };
+  if (sanitizedPatch.injury != null) {
+    // Legacy offline check-ins queued with injury: 0 would keep failing with HTTP 422.
+    sanitizedPatch.injury = Math.min(4, Math.max(1, Math.round(sanitizedPatch.injury)));
+  }
   return requestJson<WellnessEntry>(
     apiKey,
     `/athlete/${encodeURIComponent(athleteId)}/wellness/${encodeURIComponent(dateIso)}`,
@@ -219,7 +224,7 @@ export async function saveWellnessEntry(
       method: 'PUT',
       body: JSON.stringify({
         id: dateIso,
-        ...patch,
+        ...sanitizedPatch,
       }),
     }
   );
