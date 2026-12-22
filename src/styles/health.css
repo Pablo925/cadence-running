@@ -163,7 +163,15 @@
 }
 
 .pain-slider-card.is-unset {
+  background: var(--surface-2);
   border-color: var(--border);
+}
+
+[data-theme='dark'] .pain-slider-card.is-unset,
+[data-theme='dark'] .wellness-metric-row,
+[data-theme='dark'] .biometrics-stat-box,
+[data-theme='dark'] .settings-status-card {
+  border-color: transparent;
 }
 
 .checkin-quick-row {
@@ -244,7 +252,7 @@
   min-height: 40px;
   padding: 0;
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: 10px;
   background: var(--surface-2);
   color: var(--text-secondary);
   font-family: var(--font-mono);
@@ -256,6 +264,11 @@
   transition: all 0.12s ease;
 }
 
+[data-theme='dark'] .pain-pip-btn {
+  background: var(--surface);
+  border-color: transparent;
+}
+
 .pain-pip-btn:hover {
   border-color: var(--border-strong);
   color: var(--text);
@@ -264,13 +277,13 @@
 .pain-pip-btn.is-active.is-ok {
   background: var(--status-ok);
   border-color: var(--status-ok);
-  color: #ffffff;
+  color: var(--status-ok-ink);
 }
 
 .pain-pip-btn.is-active.is-warn {
   background: var(--status-warn);
   border-color: var(--status-warn);
-  color: #ffffff;
+  color: #1A1204;
 }
 
 .pain-pip-btn.is-active.is-alert {
@@ -504,38 +517,6 @@
   color: var(--text);
 }
 
-/* HSR Golden Rule Box */
-.hsr-rule-box {
-  display: flex;
-  align-items: flex-start;
-  gap: 11px;
-  padding: 13px 15px;
-  border-radius: 12px;
-  background: var(--accent-soft);
-  border: 1px solid transparent;
-  color: var(--text);
-}
-
-.hsr-rule-icon {
-  color: var(--accent);
-  flex-shrink: 0;
-  margin-top: 2px;
-}
-
-.hsr-rule-title {
-  font-family: var(--font-display);
-  font-weight: 700;
-  font-size: 0.88rem;
-  color: var(--accent-text);
-  margin-bottom: 2px;
-}
-
-.hsr-rule-text {
-  font-size: 0.84rem;
-  color: var(--text);
-  line-height: 1.45;
-}
-
 /* Journal & Coach Section */
 .journal-grid {
   display: grid;
@@ -548,25 +529,6 @@
   .journal-grid {
     grid-template-columns: minmax(0, 0.88fr) minmax(0, 1.12fr);
   }
-}
-
-.journal-sync-callout {
-  display: flex;
-  align-items: flex-start;
-  gap: 12px;
-  padding: 12px 0;
-  border-radius: 0;
-  background: transparent;
-  border: none;
-  border-top: 1px solid var(--border);
-  border-bottom: 1px solid var(--border);
-  font-size: 0.86rem;
-  color: var(--text-secondary);
-  line-height: 1.5;
-}
-
-.journal-sync-callout strong {
-  color: var(--text);
 }
 
 .journal-form {
@@ -772,23 +734,6 @@
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-}
-
-.settings-pwa-box {
-  display: flex;
-  align-items: flex-start;
-  gap: 11px;
-  padding: 12px 14px;
-  border-radius: var(--radius-md);
-  background: var(--surface-2);
-  border: 1px solid var(--border);
-  font-size: 0.83rem;
-  color: var(--text-secondary);
-  line-height: 1.45;
-}
-
-.settings-pwa-box strong {
-  color: var(--text);
 }
 
 /* Biometrics & Recovery Card (HRV, Resting HR, Sleep Score) */

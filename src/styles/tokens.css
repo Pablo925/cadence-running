@@ -31,18 +31,25 @@
 
   --status-ok: #267A59;
   --status-ok-soft: rgba(38, 122, 89, 0.10);
+  --status-ok-ink: #FFFFFF;
   --status-warn: #B87210;
   --status-warn-soft: rgba(184, 114, 16, 0.11);
   --status-alert: #B92B3A;
   --status-alert-soft: rgba(185, 43, 58, 0.10);
 
-  /* Session-Type Calendar Palette (Runna-inspired) */
+  /* Glass & Specular Surface Tokens */
+  --surface-highlight: none;
+  --topbar-bg: rgba(247, 246, 242, 0.86);
+  --dock-bg: rgba(255, 255, 255, 0.88);
+  --backdrop-bg: rgba(15, 18, 24, 0.48);
+
+  /* Session-Type Calendar Palette */
   --session-easy: #1F8A5B;
   --session-easy-soft: rgba(31, 138, 91, 0.12);
   --session-quality: #D97706;
   --session-quality-soft: rgba(217, 119, 6, 0.13);
-  --session-long: #7C3AED;
-  --session-long-soft: rgba(124, 58, 237, 0.12);
+  --session-long: #0284C7;
+  --session-long-soft: rgba(2, 132, 199, 0.12);
   --session-strength: #2563EB;
   --session-strength-soft: rgba(37, 99, 235, 0.12);
   --session-race: #D9532F;
@@ -59,9 +66,9 @@
 
   /* Radii & Shadows */
   --radius-sm: 10px;
-  --radius-md: 12px;
-  --radius-lg: 14px;
-  --radius-xl: 18px;
+  --radius-md: 14px;
+  --radius-lg: 18px;
+  --radius-xl: 22px;
   --radius-pill: 999px;
 
   --shadow-sm: 0 1px 2px rgba(21, 23, 26, 0.03), 0 1px 3px rgba(21, 23, 26, 0.02);
@@ -70,8 +77,8 @@
 
   /* Layout Metrics */
   --sidebar-width: 248px;
-  --topbar-height: 60px;
-  --bottombar-height: 68px;
+  --topbar-height: 54px;
+  --bottombar-height: 62px;
 
   --z-base: 1;
   --z-sticky: 20;
@@ -83,53 +90,61 @@
 [data-theme='dark'],
 [data-theme='dark'] #root {
   color-scheme: dark;
-  --bg: #0D0F12;
-  --surface: #15181E;
-  --surface-2: #1C2028;
-  --surface-elevated: #1E232B;
-  --border: rgba(255, 255, 255, 0.08);
-  --border-strong: rgba(255, 255, 255, 0.14);
+  /* Obsidian Track — Deep OLED Dark & Specular Hairlines */
+  --bg: #07080A;
+  --surface: #12151B;
+  --surface-2: #191D25;
+  --surface-elevated: #1E232D;
+  --border: rgba(255, 255, 255, 0.07);
+  --border-strong: rgba(255, 255, 255, 0.13);
+  --surface-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.07);
 
-  --text: #F2F4F7;
-  --text-secondary: #9CA3AF;
-  --text-muted: #6E7684;
+  /* Glass & Backdrop */
+  --topbar-bg: rgba(7, 8, 10, 0.82);
+  --dock-bg: rgba(20, 23, 30, 0.84);
+  --backdrop-bg: rgba(4, 5, 7, 0.74);
 
-  --accent: #EA6A47;
-  --accent-hover: #F37D5D;
-  --accent-soft: rgba(234, 106, 71, 0.15);
-  --accent-text: #FFA68C;
+  --text: #F5F7FA;
+  --text-secondary: #929AA8;
+  --text-muted: #5F6776;
+
+  --accent: #FF6B43;
+  --accent-hover: #FF7E5A;
+  --accent-soft: rgba(255, 107, 67, 0.15);
+  --accent-text: #FF9B7D;
 
   --zone-z1: #94A3B8;
-  --zone-z2: #3FA67D;
-  --zone-z3: #E6A53A;
-  --zone-z4: #EA6A47;
-  --zone-z5: #E55A68;
-  --zone-strength: #7398CB;
-  --zone-strength-soft: rgba(115, 152, 203, 0.15);
+  --zone-z2: #30D17B;
+  --zone-z3: #F5A623;
+  --zone-z4: #FF6B43;
+  --zone-z5: #F05A6B;
+  --zone-strength: #58A6FF;
+  --zone-strength-soft: rgba(88, 166, 255, 0.15);
 
-  --status-ok: #3FA67D;
-  --status-ok-soft: rgba(63, 166, 125, 0.14);
-  --status-warn: #E6A53A;
-  --status-warn-soft: rgba(230, 165, 58, 0.15);
-  --status-alert: #E55A68;
-  --status-alert-soft: rgba(229, 90, 104, 0.15);
+  --status-ok: #30D17B;
+  --status-ok-soft: rgba(48, 209, 123, 0.14);
+  --status-ok-ink: #06170D;
+  --status-warn: #F5A623;
+  --status-warn-soft: rgba(245, 166, 35, 0.15);
+  --status-alert: #F05A6B;
+  --status-alert-soft: rgba(240, 90, 107, 0.15);
 
-  --session-easy: #34C77B;
-  --session-easy-soft: rgba(52, 199, 123, 0.16);
+  --session-easy: #30D17B;
+  --session-easy-soft: rgba(48, 209, 123, 0.15);
   --session-quality: #F5A623;
-  --session-quality-soft: rgba(245, 166, 35, 0.16);
-  --session-long: #A78BFA;
-  --session-long-soft: rgba(167, 139, 250, 0.16);
-  --session-strength: #60A5FA;
-  --session-strength-soft: rgba(96, 165, 250, 0.16);
-  --session-race: #EA6A47;
-  --session-race-soft: rgba(234, 106, 71, 0.16);
-  --session-holiday: #E6A53A;
-  --session-holiday-soft: rgba(230, 165, 58, 0.16);
+  --session-quality-soft: rgba(245, 166, 35, 0.15);
+  --session-long: #38BDF8;
+  --session-long-soft: rgba(56, 189, 248, 0.15);
+  --session-strength: #58A6FF;
+  --session-strength-soft: rgba(88, 166, 255, 0.15);
+  --session-race: #FF6B43;
+  --session-race-soft: rgba(255, 107, 67, 0.16);
+  --session-holiday: #F5A623;
+  --session-holiday-soft: rgba(245, 166, 35, 0.15);
   --session-note: #94A3B8;
   --session-note-soft: rgba(148, 163, 184, 0.14);
 
-  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.35);
-  --shadow-md: 0 8px 24px rgba(0, 0, 0, 0.42);
-  --shadow-lg: 0 20px 48px rgba(0, 0, 0, 0.58);
+  --shadow-sm: 0 2px 10px rgba(0, 0, 0, 0.36);
+  --shadow-md: 0 10px 28px rgba(0, 0, 0, 0.50);
+  --shadow-lg: 0 24px 56px rgba(0, 0, 0, 0.68);
 }

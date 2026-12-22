@@ -40,6 +40,17 @@
   -webkit-user-drag: none;
 }
 
+[data-theme='dark'] .ex-media-frame,
+[data-theme='dark'] .fitness-ex-thumb-wrap {
+  background: #1B1E24;
+  border-color: var(--border);
+}
+
+[data-theme='dark'] .ex-media-img,
+[data-theme='dark'] .fitness-ex-thumb {
+  filter: brightness(0.9) contrast(1.03);
+}
+
 /* Interactive Left (Start) / Right (Effort) Spotlight Halves */
 .ex-media-split {
   position: absolute;

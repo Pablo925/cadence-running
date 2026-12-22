@@ -579,7 +579,7 @@
 .guided-set-pill.is-checked {
   background: var(--status-ok);
   border-color: var(--status-ok);
-  color: #ffffff;
+  color: var(--status-ok-ink);
 }
 
 .guided-rest-display {
@@ -701,13 +701,13 @@
 .guided-pain-btn.is-selected.is-safe {
   background: var(--status-ok);
   border-color: var(--status-ok);
-  color: #ffffff;
+  color: var(--status-ok-ink);
 }
 
 .guided-pain-btn.is-selected.is-caution {
   background: var(--status-warn);
   border-color: var(--status-warn);
-  color: #ffffff;
+  color: #1A1204;
 }
 
 .guided-pain-btn.is-selected.is-high {

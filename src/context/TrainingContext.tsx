@@ -43,8 +43,8 @@ const LS_LOCAL_ACT_FEEDBACK = 'cadence_local_act_feedback';
 const LS_LOCAL_ACT_MESSAGES = 'cadence_local_act_messages';
 const LS_THEME = 'cadence_theme';
 const THEME_COLORS: Record<ThemeMode, string> = {
-  light: '#FFFFFF',
-  dark: '#15181E',
+  light: '#F7F6F2',
+  dark: '#07080A',
 };
 
 interface LocalWellnessPatch extends Partial<WellnessEntry> {

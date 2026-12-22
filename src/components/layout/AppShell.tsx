@@ -33,7 +33,7 @@ interface NavItem {
 }
 
 const NAV_ITEMS: NavItem[] = [
-  { id: 'overview', label: "Aujourd'hui", mobileLabel: "Aujourd'hui", icon: Home },
+  { id: 'overview', label: "Aujourd'hui", mobileLabel: 'Accueil', icon: Home },
   { id: 'planning', label: 'Planning', mobileLabel: 'Planning', icon: CalendarDays },
   { id: 'progress', label: 'Progrès', mobileLabel: 'Progrès', icon: TrendingUp },
   { id: 'strength', label: 'Renfo', mobileLabel: 'Renfo', icon: Dumbbell },
@@ -187,50 +187,27 @@ export function AppShell({ activeTab, onSelectTab, onOpenSettings, children }: A
         <div className="mobile-topbar-actions">
           <button
             type="button"
-            className="badge"
+            className={`topbar-sync-pill ${syncMode === 'live' ? 'is-live' : 'is-preview'}`}
             onClick={syncMode === 'live' ? () => void refreshData() : onOpenSettings}
             disabled={isSyncing}
-            style={{
-              background: syncMode === 'live' ? 'var(--status-ok-soft)' : 'var(--surface-2)',
-              color: syncMode === 'live' ? 'var(--status-ok)' : 'var(--text-secondary)',
-              borderColor: 'var(--border)',
-              minHeight: 34,
-              cursor: isSyncing ? 'default' : 'pointer',
-            }}
             aria-label={
               syncMode === 'live'
                 ? 'Synchroniser maintenant avec Intervals.icu'
                 : 'Mode aperçu — ouvrir les réglages de connexion'
             }
           >
-            <span
-              style={{
-                width: 7,
-                height: 7,
-                borderRadius: '50%',
-                background: syncMode === 'live' ? 'var(--status-ok)' : 'var(--status-warn)',
-              }}
-            />
+            <span className="topbar-sync-dot" aria-hidden="true" />
             <span>{syncMode === 'live' ? 'Live' : 'Aperçu'}</span>
-            <RefreshCw size={12} className={isSyncing ? 'spin-icon' : ''} aria-hidden="true" />
+            <RefreshCw size={11} className={isSyncing ? 'spin-icon' : ''} aria-hidden="true" />
           </button>
 
           <button
             type="button"
-            className="icon-btn"
-            onClick={toggleTheme}
-            aria-label={theme === 'light' ? 'Activer le thème sombre' : 'Activer le thème clair'}
-          >
-            {theme === 'light' ? <Moon size={17} /> : <Sun size={17} />}
-          </button>
-
-          <button
-            type="button"
-            className="icon-btn"
+            className="topbar-icon-btn"
             onClick={onOpenSettings}
             aria-label="Paramètres et connexion Intervals.icu"
           >
-            <Settings size={17} />
+            <Settings size={16} />
           </button>
         </div>
       </header>

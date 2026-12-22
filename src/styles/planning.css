@@ -1231,13 +1231,17 @@
   display: flex;
   flex-direction: column;
   gap: 8px;
-  padding: 10px 12px;
+  padding: 2px 2px 6px;
 }
 
 @media (min-width: 720px) {
   .overview-week-strip {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
     padding: 12px 16px;
     gap: 10px;
+    box-shadow: var(--shadow-sm), var(--surface-highlight);
   }
 }
 
@@ -1434,8 +1438,8 @@
 }
 
 .runna-day-num.is-today {
-  background: var(--text);
-  color: var(--bg);
+  background: var(--accent);
+  color: #ffffff;
 }
 
 .runna-day-num.is-selected:not(.is-today) {
@@ -1459,15 +1463,31 @@
 }
 
 .runna-day-dot.is-completed {
-  box-shadow: 0 0 0 1.5px var(--surface), 0 0 0 2.5px rgba(52, 199, 123, 0.35);
+  box-shadow: 0 0 0 1.5px var(--bg), 0 0 0 2.5px rgba(48, 209, 123, 0.38);
 }
 
 .overview-week-drawer {
-  padding-top: 10px;
-  border-top: 1px solid var(--border);
+  margin-top: 6px;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  box-shadow: var(--shadow-sm), var(--surface-highlight);
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 10px;
+}
+
+@media (min-width: 720px) {
+  .overview-week-drawer {
+    margin-top: 2px;
+    padding: 12px 0 0;
+    border: none;
+    border-top: 1px solid var(--border);
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+  }
 }
 
 .overview-week-drawer-head {
@@ -1508,19 +1528,19 @@
 }
 
 /* ==========================================================================
-   Planning View — Runna-Inspired Day-by-Day Weekly Calendar
+   Planning View — Day-by-Day Weekly Calendar (Obsidian Track)
    ========================================================================== */
 
 .cal-week-section {
   background: var(--surface);
   border: 1px solid var(--border);
-  border-radius: 14px;
+  border-radius: var(--radius-lg);
   overflow: hidden;
-  box-shadow: var(--shadow-sm);
+  box-shadow: var(--shadow-sm), var(--surface-highlight);
 }
 
 .cal-week-section.is-current {
-  border-color: color-mix(in srgb, var(--accent) 45%, var(--border));
+  border-color: color-mix(in srgb, var(--accent) 42%, var(--border));
 }
 
 .cal-week-header {
@@ -1567,8 +1587,8 @@
 }
 
 .cal-week-pill.is-current {
-  background: var(--text);
-  color: var(--bg);
+  background: var(--accent-soft);
+  color: var(--accent);
   border-color: transparent;
 }
 
@@ -1693,8 +1713,8 @@
 }
 
 .cal-day-num.is-today {
-  background: var(--text);
-  color: var(--bg);
+  background: var(--accent);
+  color: #ffffff;
 }
 
 .cal-day-body {
@@ -1728,9 +1748,9 @@
 .cal-session-card {
   position: relative;
   width: 100%;
-  min-height: 56px;
-  padding: 10px 12px 10px 18px;
-  border-radius: 11px;
+  min-height: 54px;
+  padding: 10px 12px 10px 16px;
+  border-radius: 12px;
   border: 1px solid var(--border);
   background: var(--surface-2);
   text-align: left;
@@ -1739,18 +1759,27 @@
   justify-content: center;
   gap: 3px;
   min-width: 0;
+  overflow: hidden;
   cursor: pointer;
-  transition: border-color 0.15s ease, background-color 0.15s ease;
+  transition: border-color 0.15s ease, background-color 0.15s ease, transform 0.12s ease;
+}
+
+[data-theme='dark'] .cal-session-card {
+  border-color: transparent;
+}
+
+.cal-session-card:active {
+  transform: scale(0.985);
 }
 
 .cal-session-card::before {
   content: '';
   position: absolute;
-  left: 6px;
+  left: 0;
   top: 8px;
   bottom: 8px;
   width: 3.5px;
-  border-radius: 999px;
+  border-radius: 0 4px 4px 0;
   background: var(--session-accent, var(--border-strong));
 }
 
@@ -1840,14 +1869,20 @@
 .overview-goal-strip {
   display: flex;
   flex-direction: column;
-  gap: 10px;
-  padding: 14px 16px;
+  gap: 9px;
+  padding: 12px 14px;
+  border-radius: 16px;
 }
 
 @media (min-width: 720px) {
   .overview-goal-strip {
     padding: 15px 20px;
+    border-radius: var(--radius-lg);
   }
+}
+
+.overview-goal-strip .overview-progress-fill {
+  background: linear-gradient(90deg, var(--accent), #FF926B);
 }
 
 .overview-goal-top {
@@ -1960,6 +1995,136 @@
   -webkit-box-orient: vertical;
   overflow: hidden;
   max-width: 70ch;
+}
+
+/* Obsidian Track — Hero Glow, Clean Kickers, 3-Column Metrics & Interactive KPIs */
+[data-theme='dark'] .overview-today-card.overview-run-card {
+  background: radial-gradient(120% 90% at 100% 0%, rgba(255, 107, 67, 0.14) 0%, var(--surface) 60%);
+}
+
+.overview-kicker-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+}
+
+.overview-kicker-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.69rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--text-secondary);
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.overview-kicker-label.is-run {
+  color: var(--accent);
+}
+
+.overview-kicker-label.is-strength {
+  color: var(--zone-strength);
+}
+
+.overview-kicker-label.is-done {
+  color: var(--status-ok);
+}
+
+.overview-status-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 9px;
+  border-radius: var(--radius-pill);
+  background: var(--surface-2);
+  color: var(--text-secondary);
+  font-size: 0.69rem;
+  font-weight: 600;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.overview-metrics-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  padding: 4px 0 2px;
+}
+
+.overview-metric-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.overview-metric-label {
+  font-size: 0.65rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--text-muted);
+}
+
+.overview-metric-val {
+  font-family: var(--font-display);
+  font-size: 1.02rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: var(--text);
+  line-height: 1.15;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.overview-metrics-secondary {
+  font-size: 0.74rem;
+  color: var(--text-secondary);
+}
+
+.kpi-pct {
+  font-size: 0.72rem;
+  font-weight: 700;
+}
+
+.kpi-unit {
+  font-size: 0.76rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+  letter-spacing: 0;
+}
+
+.kpi-card-interactive {
+  width: 100%;
+  text-align: left;
+  cursor: pointer;
+  transition: transform 0.12s ease, border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.kpi-card-interactive:hover {
+  border-color: var(--border-strong);
+  background: var(--surface-elevated);
+}
+
+.kpi-card-interactive:active {
+  transform: scale(0.98);
+}
+
+@media (max-width: 520px) {
+  .overview-card-actions {
+    width: 100%;
+  }
+
+  .overview-card-actions .btn {
+    flex: 1;
+  }
 }
 
 
