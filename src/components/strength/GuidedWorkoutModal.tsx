@@ -3,15 +3,13 @@ import {
   AlertTriangle,
   Check,
   CheckCircle2,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
-  Pause,
+  Minus,
   Play,
-  RotateCcw,
+  Plus,
   Timer,
-  Vibrate,
-  Volume2,
-  VolumeX,
   X,
 } from 'lucide-react';
 import type {
@@ -22,7 +20,7 @@ import type {
 import { useTraining } from '../../context/TrainingContext';
 import { toLocalDateIso } from '../../utils/formatters';
 import { useModalBackClose } from '../../utils/useModalBackClose';
-import { MUSCLE_GROUP_META, STRENGTH_EXERCISE_MAP } from '../../data/strengthLibrary';
+import { STRENGTH_EXERCISE_MAP } from '../../data/strengthLibrary';
 import { ExerciseIllustration } from './ExerciseIllustration';
 
 export interface GuidedWorkoutModalProps {
@@ -33,66 +31,23 @@ export interface GuidedWorkoutModalProps {
   onCompleted?: () => void;
 }
 
-type MetronomeStage = 'up' | 'hold' | 'down' | 'iso';
-
-interface MetronomeState {
-  running: boolean;
-  stage: MetronomeStage;
-  secondsLeft: number;
-  repCount: number;
+function getDefaultDurationMin(startMs: number, exerciseCount: number): number {
+  const elapsedMin = Math.round((Date.now() - startMs) / 60000);
+  if (elapsedMin >= 5) {
+    return Math.max(5, Math.min(120, elapsedMin));
+  }
+  return Math.max(10, Math.min(120, Math.round((exerciseCount * 4) / 5) * 5));
 }
 
-const LS_AUTO_REST = 'cadence_guided_auto_rest';
-const LS_HAPTICS = 'cadence_guided_haptics';
-const LS_SOUND = 'cadence_guided_sound';
-
-function readBoolPref(key: string, fallback: boolean): boolean {
-  try {
-    const raw = window.localStorage.getItem(key);
-    if (raw === 'true') return true;
-    if (raw === 'false') return false;
-  } catch {
-    // Ignore storage errors
-  }
-  return fallback;
-}
-
-function writeBoolPref(key: string, value: boolean): void {
-  try {
-    window.localStorage.setItem(key, value ? 'true' : 'false');
-  } catch {
-    // Ignore storage errors
-  }
-}
-
-function getInitialMetronome(ex: StrengthExercise): MetronomeState {
-  if (ex.tempo.up === 0 && ex.tempo.hold > 0) {
-    return { running: false, stage: 'iso', secondsLeft: ex.tempo.hold, repCount: 0 };
-  }
-  return {
-    running: false,
-    stage: 'up',
-    secondsLeft: Math.max(1, ex.tempo.up || 2),
-    repCount: 0,
-  };
-}
-
-function getStageLabel(stage: MetronomeStage, secondsLeft: number): string {
-  switch (stage) {
-    case 'up':
-      return `MONTER ${secondsLeft}s`;
-    case 'hold':
-      return `TENIR ${secondsLeft}s`;
-    case 'down':
-      return `DESCENDRE ${secondsLeft}s`;
-    case 'iso':
-      return `MAINTIEN ${secondsLeft}s`;
-  }
+function formatRestClock(seconds: number): string {
+  const mins = Math.floor(seconds / 60);
+  const secs = seconds % 60;
+  if (mins <= 0) return `${secs}s`;
+  return `${mins}:${secs.toString().padStart(2, '0')}`;
 }
 
 export function GuidedWorkoutModal({
   title,
-  subtitle,
   items,
   onClose,
   onCompleted,
@@ -114,33 +69,25 @@ export function GuidedWorkoutModal({
 
   const [currentIndex, setCurrentIndex] = useState(0);
   const [completedSets, setCompletedSets] = useState<Record<number, number[]>>({});
-  const [manualPhase, setManualPhase] = useState<1 | 2>(1);
-  const [metronome, setMetronome] = useState<MetronomeState>(() =>
-    resolvedEntries[0]
-      ? getInitialMetronome(resolvedEntries[0].exercise)
-      : { running: false, stage: 'up', secondsLeft: 3, repCount: 0 }
-  );
-
   const [restSecondsLeft, setRestSecondsLeft] = useState<number>(0);
-  const [restTotalSeconds, setRestTotalSeconds] = useState<number>(45);
-  const [autoRest, setAutoRest] = useState<boolean>(() => readBoolPref(LS_AUTO_REST, true));
-  const [hapticsEnabled, setHapticsEnabled] = useState<boolean>(() =>
-    readBoolPref(LS_HAPTICS, true)
-  );
-  const [soundEnabled, setSoundEnabled] = useState<boolean>(() => readBoolPref(LS_SOUND, false));
+  const [restTotalSeconds, setRestTotalSeconds] = useState<number>(60);
   const [showFinishStep, setShowFinishStep] = useState(false);
+  const [autoPreselectedAll, setAutoPreselectedAll] = useState(false);
   const [confirmClose, setConfirmClose] = useState(false);
+
+  const [elapsedMinutesStart] = useState(() => Date.now());
+  const [durationMin, setDurationMin] = useState<number>(() =>
+    getDefaultDurationMin(Date.now(), Math.max(1, items.length))
+  );
+  const durationEditedRef = useRef(false);
 
   const [painScore, setPainScore] = useState<number>(0);
   const [notes, setNotes] = useState('');
   const [isSaving, setIsSaving] = useState(false);
   const [saveFeedback, setSaveFeedback] = useState<{ ok: boolean; message: string } | null>(null);
-  const [elapsedMinutesStart] = useState(() => Date.now());
 
-  const audioCtxRef = useRef<AudioContext | null>(null);
-  const prevStageRef = useRef<MetronomeStage>(metronome.stage);
-  const prevRepCountRef = useRef<number>(metronome.repCount);
-  const prevRestRef = useRef<number>(restSecondsLeft);
+  const modalBodyRef = useRef<HTMLDivElement | null>(null);
+  const activePillRef = useRef<HTMLButtonElement | null>(null);
 
   const currentEntry = resolvedEntries[currentIndex];
   const currentEx = currentEntry?.exercise;
@@ -151,56 +98,9 @@ export function GuidedWorkoutModal({
     0
   );
   const totalSetsPlanned = resolvedEntries.reduce((sum, entry) => sum + entry.item.sets, 0);
-
-  const ensureAudioContext = useCallback(() => {
-    try {
-      const AudioCtor =
-        window.AudioContext ??
-        (window as Window & { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
-      if (!AudioCtor) return null;
-      if (!audioCtxRef.current) {
-        audioCtxRef.current = new AudioCtor();
-      }
-      if (audioCtxRef.current.state === 'suspended') {
-        void audioCtxRef.current.resume();
-      }
-      return audioCtxRef.current;
-    } catch {
-      return null;
-    }
-  }, []);
-
-  const playCue = useCallback(
-    (kind: 'stage' | 'rest_done') => {
-      if (hapticsEnabled && typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
-        try {
-          navigator.vibrate(kind === 'rest_done' ? [120, 60, 120] : 35);
-        } catch {
-          // Ignore vibrate errors
-        }
-      }
-      if (soundEnabled) {
-        const ctx = audioCtxRef.current;
-        if (ctx && ctx.state === 'running') {
-          try {
-            const osc = ctx.createOscillator();
-            const gain = ctx.createGain();
-            osc.type = 'sine';
-            osc.frequency.value = kind === 'rest_done' ? 880 : 520;
-            gain.gain.setValueAtTime(0.06, ctx.currentTime);
-            gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + (kind === 'rest_done' ? 0.22 : 0.09));
-            osc.connect(gain);
-            gain.connect(ctx.destination);
-            osc.start();
-            osc.stop(ctx.currentTime + (kind === 'rest_done' ? 0.24 : 0.1));
-          } catch {
-            // Ignore audio errors
-          }
-        }
-      }
-    },
-    [hapticsEnabled, soundEnabled]
-  );
+  const doneExercisesCount = resolvedEntries.filter(
+    (_, idx) => (completedSets[idx]?.length ?? 0) > 0
+  ).length;
 
   // Screen Wake Lock while guided workout is open
   useEffect(() => {
@@ -236,14 +136,24 @@ export function GuidedWorkoutModal({
     };
   }, []);
 
+  // Scroll modal body to top and keep active step pill centered
+  useEffect(() => {
+    modalBodyRef.current?.scrollTo({ top: 0 });
+    activePillRef.current?.scrollIntoView({
+      behavior: 'smooth',
+      inline: 'center',
+      block: 'nearest',
+    });
+  }, [currentIndex, showFinishStep]);
+
   const requestClose = useCallback((): boolean => {
-    if (totalSetsCompleted > 0 && !saveFeedback?.ok) {
+    if (totalSetsCompleted > 0 && !autoPreselectedAll && !saveFeedback?.ok) {
       setConfirmClose(true);
       return false;
     }
     onClose();
     return true;
-  }, [onClose, saveFeedback?.ok, totalSetsCompleted]);
+  }, [autoPreselectedAll, onClose, saveFeedback?.ok, totalSetsCompleted]);
 
   useModalBackClose(true, requestClose);
 
@@ -259,83 +169,6 @@ export function GuidedWorkoutModal({
     };
   }, [requestClose]);
 
-  const selectExercise = (nextIdx: number) => {
-    const clamped = Math.max(0, Math.min(resolvedEntries.length - 1, nextIdx));
-    const targetEx = resolvedEntries[clamped]?.exercise;
-    setShowFinishStep(false);
-    setConfirmClose(false);
-    setCurrentIndex(clamped);
-    if (targetEx) {
-      const nextMetro = getInitialMetronome(targetEx);
-      setMetronome(nextMetro);
-      prevStageRef.current = nextMetro.stage;
-      prevRepCountRef.current = nextMetro.repCount;
-    }
-    setManualPhase(1);
-    setRestSecondsLeft(0);
-  };
-
-  useEffect(() => {
-    if (!metronome.running || !currentEx) return;
-
-    const timer = window.setInterval(() => {
-      setMetronome((prev) => {
-        if (!prev.running) return prev;
-        if (prev.secondsLeft > 1) {
-          return { ...prev, secondsLeft: prev.secondsLeft - 1 };
-        }
-
-        if (prev.stage === 'iso') {
-          return {
-            running: false,
-            stage: 'iso',
-            secondsLeft: currentEx.tempo.hold,
-            repCount: prev.repCount + 1,
-          };
-        }
-
-        if (prev.stage === 'up') {
-          if (currentEx.tempo.hold > 0) {
-            return { ...prev, stage: 'hold', secondsLeft: currentEx.tempo.hold };
-          }
-          return {
-            ...prev,
-            stage: 'down',
-            secondsLeft: Math.max(1, currentEx.tempo.down || 2),
-          };
-        }
-
-        if (prev.stage === 'hold') {
-          return {
-            ...prev,
-            stage: 'down',
-            secondsLeft: Math.max(1, currentEx.tempo.down || 2),
-          };
-        }
-
-        return {
-          ...prev,
-          stage: 'up',
-          secondsLeft: Math.max(1, currentEx.tempo.up || 2),
-          repCount: prev.repCount + 1,
-        };
-      });
-    }, 1000);
-
-    return () => window.clearInterval(timer);
-  }, [metronome.running, currentEx]);
-
-  // Trigger sensory cue on tempo stage transition or iso completion
-  useEffect(() => {
-    const stageChanged = prevStageRef.current !== metronome.stage;
-    const repCompleted = metronome.repCount > prevRepCountRef.current;
-    if ((metronome.running && stageChanged) || (metronome.stage === 'iso' && repCompleted)) {
-      playCue(metronome.stage === 'iso' && repCompleted ? 'rest_done' : 'stage');
-    }
-    prevStageRef.current = metronome.stage;
-    prevRepCountRef.current = metronome.repCount;
-  }, [metronome.repCount, metronome.running, metronome.stage, playCue]);
-
   const isResting = restSecondsLeft > 0;
 
   useEffect(() => {
@@ -346,13 +179,32 @@ export function GuidedWorkoutModal({
     return () => window.clearInterval(timer);
   }, [isResting]);
 
-  // Trigger double vibration/beep when rest countdown hits 0
-  useEffect(() => {
-    if (prevRestRef.current === 1 && restSecondsLeft === 0) {
-      playCue('rest_done');
+  const selectExercise = (nextIdx: number) => {
+    const clamped = Math.max(0, Math.min(resolvedEntries.length - 1, nextIdx));
+    setShowFinishStep(false);
+    setConfirmClose(false);
+    setCurrentIndex(clamped);
+    setRestSecondsLeft(0);
+  };
+
+  const openFinishStep = () => {
+    setRestSecondsLeft(0);
+    setConfirmClose(false);
+    if (!durationEditedRef.current) {
+      setDurationMin(getDefaultDurationMin(elapsedMinutesStart, resolvedEntries.length));
     }
-    prevRestRef.current = restSecondsLeft;
-  }, [playCue, restSecondsLeft]);
+    if (totalSetsCompleted === 0) {
+      const prefilled: Record<number, number[]> = {};
+      resolvedEntries.forEach((entry, idx) => {
+        prefilled[idx] = Array.from({ length: entry.item.sets }, (_, i) => i + 1);
+      });
+      setCompletedSets(prefilled);
+      setAutoPreselectedAll(true);
+    } else {
+      setAutoPreselectedAll(false);
+    }
+    setShowFinishStep(true);
+  };
 
   if (!currentEx || !currentItem) {
     return (
@@ -373,112 +225,86 @@ export function GuidedWorkoutModal({
   }
 
   const activeSetList = completedSets[currentIndex] ?? [];
-  const illustrationPhase: 1 | 2 = metronome.running
-    ? metronome.stage === 'down'
-      ? 1
-      : 2
-    : manualPhase;
+  const allCurrentDone = activeSetList.length >= currentItem.sets;
+
+  const progressPct = showFinishStep
+    ? 100
+    : totalSetsCompleted > 0 && totalSetsPlanned > 0
+      ? Math.min(100, (totalSetsCompleted / totalSetsPlanned) * 100)
+      : Math.min(100, ((currentIndex + 1) / Math.max(1, resolvedEntries.length)) * 100);
 
   const toggleSet = (setNum: number) => {
-    const existing = completedSets[currentIndex] ?? [];
-    const exists = existing.includes(setNum);
-    const next = exists
-      ? existing.filter((s) => s !== setNum)
-      : [...existing, setNum].sort((a, b) => a - b);
-
-    setCompletedSets((prev) => ({ ...prev, [currentIndex]: next }));
+    setAutoPreselectedAll(false);
     setConfirmClose(false);
+    setCompletedSets((prev) => {
+      const existing = prev[currentIndex] ?? [];
+      const exists = existing.includes(setNum);
+      const next = exists
+        ? existing.filter((s) => s !== setNum)
+        : [...existing, setNum].sort((a, b) => a - b);
+      return { ...prev, [currentIndex]: next };
+    });
+  };
 
-    if (!exists && autoRest) {
-      const nextTotalCompleted = totalSetsCompleted + 1;
-      const isLastExerciseAllDone =
-        currentIndex === resolvedEntries.length - 1 && nextTotalCompleted >= totalSetsPlanned;
-      if (!isLastExerciseAllDone) {
-        if (soundEnabled) {
-          ensureAudioContext();
-        }
-        setRestTotalSeconds(currentEx.restSec);
-        setRestSecondsLeft(currentEx.restSec);
-        setMetronome((prev) => ({ ...prev, running: false }));
-      }
-    }
+  const toggleAllSetsForExercise = (idx: number) => {
+    const entry = resolvedEntries[idx];
+    if (!entry) return;
+    setAutoPreselectedAll(false);
+    setConfirmClose(false);
+    setCompletedSets((prev) => {
+      const existing = prev[idx] ?? [];
+      const isComplete = existing.length >= entry.item.sets;
+      return {
+        ...prev,
+        [idx]: isComplete
+          ? []
+          : Array.from({ length: entry.item.sets }, (_, i) => i + 1),
+      };
+    });
+  };
+
+  const toggleExerciseOnSummary = (idx: number) => {
+    const entry = resolvedEntries[idx];
+    if (!entry) return;
+    setAutoPreselectedAll(false);
+    setConfirmClose(false);
+    setCompletedSets((prev) => {
+      const hasAny = (prev[idx]?.length ?? 0) > 0;
+      return {
+        ...prev,
+        [idx]: hasAny
+          ? []
+          : Array.from({ length: entry.item.sets }, (_, i) => i + 1),
+      };
+    });
   };
 
   const startRestTimer = (seconds: number) => {
-    if (soundEnabled) {
-      ensureAudioContext();
-    }
     setRestTotalSeconds(seconds);
     setRestSecondsLeft(seconds);
-    setMetronome((prev) => ({ ...prev, running: false }));
   };
 
-  const toggleAutoRest = () => {
-    setAutoRest((prev) => {
-      const next = !prev;
-      writeBoolPref(LS_AUTO_REST, next);
-      return next;
-    });
-  };
-
-  const toggleHaptics = () => {
-    setHapticsEnabled((prev) => {
-      const next = !prev;
-      writeBoolPref(LS_HAPTICS, next);
-      return next;
-    });
-  };
-
-  const toggleSound = () => {
-    setSoundEnabled((prev) => {
-      const next = !prev;
-      writeBoolPref(LS_SOUND, next);
-      if (next) {
-        ensureAudioContext();
-      }
-      return next;
-    });
-  };
-
-  const toggleMetronome = () => {
-    if (soundEnabled) {
-      ensureAudioContext();
-    }
-    setRestSecondsLeft(0);
-    setMetronome((prev) => {
-      if (prev.running) {
-        return { ...prev, running: false };
-      }
-      if (prev.stage === 'iso' && prev.secondsLeft === 0) {
-        return { ...prev, running: true, secondsLeft: currentEx.tempo.hold };
-      }
-      return { ...prev, running: true };
-    });
-  };
-
-  const resetMetronome = () => {
-    const next = getInitialMetronome(currentEx);
-    setMetronome(next);
-    prevStageRef.current = next.stage;
-    prevRepCountRef.current = next.repCount;
+  const adjustDuration = (delta: number) => {
+    durationEditedRef.current = true;
+    setDurationMin((prev) => Math.max(5, Math.min(120, prev + delta)));
   };
 
   const handleSaveWorkout = async () => {
+    const doneEntries = resolvedEntries.filter(
+      (_, idx) => (completedSets[idx]?.length ?? 0) > 0
+    );
+    if (doneEntries.length === 0) return;
+
     setIsSaving(true);
     setSaveFeedback(null);
 
     const uniqueMuscleGroups: StrengthMuscleGroup[] = Array.from(
       new Set(
-        resolvedEntries.flatMap((entry) => [
+        doneEntries.flatMap((entry) => [
           entry.exercise.muscleGroup,
           ...entry.exercise.secondaryMuscles,
         ])
       )
-    );
-
-    const durationMin = Math.max(
-      8,
-      Math.round((Date.now() - elapsedMinutesStart) / 60000) || resolvedEntries.length * 4
     );
 
     try {
@@ -486,7 +312,7 @@ export function GuidedWorkoutModal({
         date: toLocalDateIso(new Date()),
         routineName: title,
         durationMin,
-        exerciseIds: resolvedEntries.map((entry) => entry.exercise.id),
+        exerciseIds: doneEntries.map((entry) => entry.exercise.id),
         muscleGroups: uniqueMuscleGroups,
         painScore,
         notes: notes.trim() || undefined,
@@ -519,14 +345,12 @@ export function GuidedWorkoutModal({
     }
   };
 
-  const groupMeta = MUSCLE_GROUP_META[currentEx.muscleGroup];
-
   return (
     <div className="modal-backdrop" role="dialog" aria-modal="true" aria-label={title}>
       <div className="modal-panel guided-modal-panel">
-        <div className="modal-header">
-          <div className="guided-header-text" style={{ flex: 1 }}>
-            <div className="modal-kicker-row" style={{ marginBottom: 6 }}>
+        <div className="modal-header guided-header">
+          <div className="guided-header-text">
+            <div className="modal-kicker-row">
               <span className="modal-kicker-label is-strength">
                 <span className="type-dot type-dot-strength" aria-hidden="true" />
                 {title}
@@ -537,12 +361,19 @@ export function GuidedWorkoutModal({
                   : `${currentIndex + 1}/${resolvedEntries.length}`}
               </span>
             </div>
-            <h2 className="card-title">{showFinishStep ? 'Clôturer la séance' : currentEx.name}</h2>
-            {subtitle && !showFinishStep && (
-              <p className="guided-subtitle">{groupMeta.label} · {currentEx.targetAreaLabel}</p>
+            <h2 className="card-title guided-title">
+              {showFinishStep ? 'Clôturer la séance' : currentEx.name}
+            </h2>
+            {!showFinishStep && (
+              <p className="guided-subtitle">{currentEx.targetAreaLabel}</p>
             )}
           </div>
-          <button type="button" className="modal-close-btn" onClick={requestClose} aria-label="Fermer le mode guidé">
+          <button
+            type="button"
+            className="modal-close-btn"
+            onClick={requestClose}
+            aria-label="Fermer le mode guidé"
+          >
             <X size={17} />
           </button>
         </div>
@@ -580,190 +411,101 @@ export function GuidedWorkoutModal({
           {resolvedEntries.map((entry, idx) => {
             const doneCount = (completedSets[idx] ?? []).length;
             const allDone = doneCount >= entry.item.sets;
+            const isPartial = doneCount > 0 && !allDone;
             const isActive = !showFinishStep && idx === currentIndex;
             return (
               <button
                 key={`${entry.exercise.id}-${idx}`}
+                ref={isActive ? activePillRef : undefined}
                 type="button"
                 className={`guided-step-pill ${isActive ? 'is-active' : ''} ${allDone ? 'is-done' : ''}`}
                 onClick={() => selectExercise(idx)}
+                aria-current={isActive ? 'step' : undefined}
               >
-                <span className="mono">{idx + 1}</span>
+                <span className="mono guided-step-pill-num">{idx + 1}</span>
                 <span className="guided-step-pill-name">{entry.exercise.shortName}</span>
-                {allDone && <Check size={13} />}
+                {allDone && <Check size={13} aria-hidden="true" />}
+                {isPartial && (
+                  <span className="mono guided-step-pill-partial">
+                    {doneCount}/{entry.item.sets}
+                  </span>
+                )}
               </button>
             );
           })}
+          <button
+            ref={showFinishStep ? activePillRef : undefined}
+            type="button"
+            className={`guided-step-pill is-finish ${showFinishStep ? 'is-active' : ''}`}
+            onClick={openFinishStep}
+            aria-current={showFinishStep ? 'step' : undefined}
+          >
+            <CheckCircle2 size={13} aria-hidden="true" />
+            <span>Bilan</span>
+          </button>
         </div>
 
-        <div className="modal-body">
+        {/* Hairline Progress Bar */}
+        <div className="guided-progress-track" aria-hidden="true">
+          <div className="guided-progress-fill" style={{ width: `${progressPct}%` }} />
+        </div>
+
+        <div className="modal-body" ref={modalBodyRef}>
           {!showFinishStep ? (
             <>
-              {/* Illustration + Metronome Panel */}
-              <div className="guided-visual-card">
-                <ExerciseIllustration
-                  exercise={currentEx}
-                  phase={illustrationPhase}
-                  animate={metronome.running}
-                  externalControlled
-                  tempoStage={metronome.running ? metronome.stage : undefined}
-                  onSelectPhase={(nextPhase) => {
-                    if (!metronome.running) {
-                      setManualPhase(nextPhase);
-                    }
-                  }}
-                />
+              <ExerciseIllustration exercise={currentEx} />
 
-                <div className="guided-controls-bar">
-                  <div className="guided-metronome-box">
-                    <button
-                      type="button"
-                      className={`btn btn-sm ${metronome.running ? 'btn-secondary' : 'btn-primary'}`}
-                      onClick={toggleMetronome}
-                    >
-                      {metronome.running ? <Pause size={15} /> : <Play size={15} />}
-                      {metronome.running ? 'Pause' : 'Tempo'}
-                    </button>
-                    <button
-                      type="button"
-                      className="icon-btn"
-                      onClick={resetMetronome}
-                      aria-label="Réinitialiser le métronome"
-                      title="Réinitialiser"
-                    >
-                      <RotateCcw size={15} />
-                    </button>
-
-                    <div
-                      className={`guided-tempo-readout ${metronome.running ? 'is-running' : ''}`}
-                      aria-live="polite"
-                    >
-                      <span className="mono guided-tempo-stage">
-                        {getStageLabel(metronome.stage, metronome.secondsLeft)}
-                      </span>
-                      <span className="guided-tempo-reps mono">
-                        {metronome.repCount} {currentEx.tempo.up === 0 ? 'bloc' : 'rép.'}
-                      </span>
+              {/* Prescription & Sets */}
+              <div className="modal-section guided-sets-box">
+                <div className="guided-box-header">
+                  <div className="guided-prescription-info">
+                    <span className="card-kicker">Séries &amp; charge</span>
+                    <div className="guided-prescription-main tabular">
+                      {currentItem.sets} × {currentItem.reps}
+                    </div>
+                    <div className="guided-prescription-sub">
+                      {currentItem.load ?? currentEx.equipment} · {currentItem.tempoLabel ?? currentEx.tempo.label}
                     </div>
                   </div>
+                  <button
+                    type="button"
+                    className={`guided-toggle-all-btn ${allCurrentDone ? 'is-done' : ''}`}
+                    onClick={() => toggleAllSetsForExercise(currentIndex)}
+                    aria-pressed={allCurrentDone}
+                  >
+                    <Check size={14} aria-hidden="true" />
+                    <span>{allCurrentDone ? 'Fait' : 'Tout cocher'}</span>
+                  </button>
+                </div>
 
-                  <div className="guided-pref-toggles">
-                    <button
-                      type="button"
-                      className={`guided-pref-btn ${hapticsEnabled ? 'is-active' : ''}`}
-                      aria-pressed={hapticsEnabled}
-                      onClick={toggleHaptics}
-                      title="Vibration aux changements de phase et fin de repos"
-                    >
-                      <Vibrate size={13} aria-hidden="true" />
-                      <span>Vibreur</span>
-                    </button>
-                    <button
-                      type="button"
-                      className={`guided-pref-btn ${soundEnabled ? 'is-active' : ''}`}
-                      aria-pressed={soundEnabled}
-                      onClick={toggleSound}
-                      title="Bip discret optionnel"
-                    >
-                      {soundEnabled ? (
-                        <Volume2 size={13} aria-hidden="true" />
-                      ) : (
-                        <VolumeX size={13} aria-hidden="true" />
-                      )}
-                      <span>Bip</span>
-                    </button>
-                  </div>
-
-                  {!metronome.running && (
-                    <div className="segmented" aria-label="Position manuelle">
+                <div className="guided-set-pills">
+                  {Array.from({ length: currentItem.sets }, (_, i) => i + 1).map((setNum) => {
+                    const checked = activeSetList.includes(setNum);
+                    return (
                       <button
+                        key={setNum}
                         type="button"
-                        className={`segmented-btn ${manualPhase === 1 ? 'is-active' : ''}`}
-                        onClick={() => setManualPhase(1)}
+                        className={`guided-set-pill ${checked ? 'is-checked' : ''}`}
+                        onClick={() => toggleSet(setNum)}
+                        aria-pressed={checked}
                       >
-                        Départ
+                        {checked && <Check size={15} aria-hidden="true" />}
+                        <span>Série {setNum}</span>
                       </button>
-                      <button
-                        type="button"
-                        className={`segmented-btn ${manualPhase === 2 ? 'is-active' : ''}`}
-                        onClick={() => setManualPhase(2)}
-                      >
-                        Effort
-                      </button>
-                    </div>
-                  )}
+                    );
+                  })}
                 </div>
               </div>
 
-              {/* Prescription + Sets + Rest Timer */}
-              <div className="guided-prescription-grid">
-                <div className="card-subtle guided-sets-box">
-                  <div className="guided-box-header">
-                    <div>
-                      <span className="card-kicker">Séries & Charge</span>
-                      <div className="guided-prescription-main mono">
-                        {currentItem.sets} × {currentItem.reps}
-                      </div>
-                      <div className="guided-prescription-sub">
-                        {currentItem.load ?? currentEx.equipment} · {currentItem.tempoLabel ?? currentEx.tempo.label}
-                      </div>
-                    </div>
-                    <span className="badge">
-                      {activeSetList.length}/{currentItem.sets} faites
-                    </span>
-                  </div>
-
-                  <div className="guided-set-pills">
-                    {Array.from({ length: currentItem.sets }, (_, i) => i + 1).map((setNum) => {
-                      const checked = activeSetList.includes(setNum);
-                      return (
-                        <button
-                          key={setNum}
-                          type="button"
-                          className={`guided-set-pill ${checked ? 'is-checked' : ''}`}
-                          onClick={() => toggleSet(setNum)}
-                        >
-                          {checked ? <Check size={15} /> : null}
-                          <span>Série {setNum}/{currentItem.sets}</span>
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-
-                <div className="card-subtle guided-rest-box">
-                  <div className="guided-box-header">
-                    <div>
-                      <span className="card-kicker">Repos</span>
-                      <div className="guided-rest-display mono">
-                        {restSecondsLeft > 0 ? `${restSecondsLeft}s` : `${currentEx.restSec}s`}
-                      </div>
-                    </div>
-                    <button
-                      type="button"
-                      className={`guided-pref-btn ${autoRest ? 'is-active' : ''}`}
-                      aria-pressed={autoRest}
-                      onClick={toggleAutoRest}
-                      title="Démarrer automatiquement le repos en cochant une série"
-                    >
-                      <Timer size={13} aria-hidden="true" />
-                      <span>Auto : {autoRest ? 'ON' : 'OFF'}</span>
-                    </button>
-                  </div>
-
-                  {restSecondsLeft > 0 ? (
-                    <div className="guided-rest-active">
-                      <div className="guided-rest-progress-track">
-                        <div
-                          className="guided-rest-progress-fill"
-                          style={{
-                            width: `${Math.max(
-                              0,
-                              Math.min(100, (restSecondsLeft / Math.max(1, restTotalSeconds)) * 100)
-                            )}%`,
-                          }}
-                        />
-                      </div>
+              {/* Compact Optional Rest Timer Strip */}
+              <div className={`guided-rest-strip ${isResting ? 'is-active' : ''}`}>
+                {isResting ? (
+                  <>
+                    <div className="guided-rest-strip-top">
+                      <span className="guided-rest-live">
+                        <Timer size={14} aria-hidden="true" />
+                        <span className="mono">{formatRestClock(restSecondsLeft)}</span>
+                      </span>
                       <div className="guided-rest-actions">
                         <button
                           type="button"
@@ -784,76 +526,145 @@ export function GuidedWorkoutModal({
                         </button>
                       </div>
                     </div>
-                  ) : (
-                    <div className="guided-rest-actions">
-                      <button
-                        type="button"
-                        className="btn btn-secondary btn-sm"
-                        onClick={() => startRestTimer(currentEx.restSec)}
-                      >
-                        <Timer size={14} />
-                        {currentEx.restSec}s
-                      </button>
-                      {currentEx.restSec !== 45 && (
-                        <button
-                          type="button"
-                          className="btn btn-ghost btn-sm"
-                          onClick={() => startRestTimer(45)}
-                        >
-                          45s
-                        </button>
-                      )}
+                    <div className="guided-rest-progress-track">
+                      <div
+                        className="guided-rest-progress-fill"
+                        style={{
+                          width: `${Math.max(
+                            0,
+                            Math.min(100, (restSecondsLeft / Math.max(1, restTotalSeconds)) * 100)
+                          )}%`,
+                        }}
+                      />
                     </div>
-                  )}
-                </div>
+                  </>
+                ) : (
+                  <div className="guided-rest-strip-idle">
+                    <span className="guided-rest-label">
+                      <Timer size={14} aria-hidden="true" />
+                      <span>
+                        Repos conseillé · <strong className="mono">{currentEx.restSec}s</strong>
+                      </span>
+                    </span>
+                    <button
+                      type="button"
+                      className="btn btn-secondary btn-sm"
+                      onClick={() => startRestTimer(currentEx.restSec)}
+                    >
+                      <Play size={13} aria-hidden="true" />
+                      {currentEx.restSec}s
+                    </button>
+                  </div>
+                )}
               </div>
 
-              {/* Cues & Mistakes */}
-              <div className="guided-cues-grid">
-                <div className="card-compact guided-cue-card">
-                  <h3 className="guided-cue-heading is-ok">
-                    <CheckCircle2 size={16} />
-                    Consignes clés
-                  </h3>
-                  <ul className="guided-cue-list">
-                    {currentEx.keyCues.map((cue, idx) => (
-                      <li key={idx}>{cue}</li>
-                    ))}
-                  </ul>
-                </div>
+              {/* Key Cues (visible) */}
+              <div className="modal-section guided-cue-card">
+                <h3 className="guided-cue-heading is-ok">
+                  <CheckCircle2 size={16} aria-hidden="true" />
+                  Consignes clés
+                </h3>
+                <ul className="guided-cue-list">
+                  {currentEx.keyCues.map((cue, idx) => (
+                    <li key={idx}>{cue}</li>
+                  ))}
+                </ul>
+              </div>
 
-                <div className="card-compact guided-cue-card">
-                  <h3 className="guided-cue-heading is-warn">
-                    <AlertTriangle size={16} />
-                    Erreurs à éviter
-                  </h3>
+              {/* Avoid Mistakes (collapsible per exercise) */}
+              <details className="guided-collapsible" key={currentEx.id}>
+                <summary className="guided-collapsible-summary">
+                  <span className="guided-collapsible-title">
+                    <AlertTriangle size={15} aria-hidden="true" />
+                    Erreurs à éviter ({currentEx.avoidMistakes.length})
+                  </span>
+                  <ChevronDown size={16} className="guided-collapsible-chevron" aria-hidden="true" />
+                </summary>
+                <div className="guided-collapsible-body">
                   <ul className="guided-cue-list">
                     {currentEx.avoidMistakes.map((mistake, idx) => (
                       <li key={idx}>{mistake}</li>
                     ))}
                   </ul>
                 </div>
-              </div>
+              </details>
 
               <div className="notice-banner is-warn">
-                <AlertTriangle size={16} style={{ flexShrink: 0, marginTop: 2 }} />
+                <AlertTriangle size={16} style={{ flexShrink: 0, marginTop: 2 }} aria-hidden="true" />
                 <span>{currentEx.safetyNote}</span>
               </div>
             </>
           ) : (
             /* Finalize & Sync Step */
             <div className="guided-finish-panel">
-              <div className="card-subtle">
-                <span className="card-kicker">Récapitulatif</span>
-                <p className="guided-finish-summary">
-                  <strong className="mono">{totalSetsCompleted}/{totalSetsPlanned}</strong> séries ·{' '}
-                  <strong className="mono">{resolvedEntries.length}</strong> exos
-                </p>
+              <div className="modal-section">
+                <div className="guided-finish-head">
+                  <span className="card-kicker">Récapitulatif</span>
+                  <span className="guided-finish-summary tabular">
+                    <strong>{totalSetsCompleted}/{totalSetsPlanned}</strong> séries ·{' '}
+                    <strong>{doneExercisesCount}/{resolvedEntries.length}</strong> exos
+                  </span>
+                </div>
+                {autoPreselectedAll && (
+                  <p className="guided-finish-hint">
+                    Tous les exercices pré-validés — décoche si besoin.
+                  </p>
+                )}
+                <div className="guided-finish-list" role="group" aria-label="Exercices réalisés">
+                  {resolvedEntries.map((entry, idx) => {
+                    const doneCount = (completedSets[idx] ?? []).length;
+                    const isDone = doneCount > 0;
+                    return (
+                      <button
+                        key={`${entry.exercise.id}-summary-${idx}`}
+                        type="button"
+                        className={`guided-finish-ex-btn ${isDone ? 'is-done' : ''}`}
+                        onClick={() => toggleExerciseOnSummary(idx)}
+                        aria-pressed={isDone}
+                      >
+                        <span className="guided-finish-ex-left">
+                          <span className={`guided-finish-check ${isDone ? 'is-checked' : ''}`} aria-hidden="true">
+                            {isDone && <Check size={12} />}
+                          </span>
+                          <span className="guided-finish-ex-name">{entry.exercise.shortName}</span>
+                        </span>
+                        <span className="mono guided-finish-ex-count">
+                          {doneCount}/{entry.item.sets}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div className="modal-section guided-duration-row">
+                <span className="field-label">Durée de la séance</span>
+                <div className="guided-duration-stepper">
+                  <button
+                    type="button"
+                    className="icon-btn guided-stepper-btn"
+                    onClick={() => adjustDuration(-5)}
+                    disabled={durationMin <= 5}
+                    aria-label="Retirer 5 minutes"
+                  >
+                    <Minus size={15} aria-hidden="true" />
+                  </button>
+                  <span className="guided-duration-val tabular">{durationMin} min</span>
+                  <button
+                    type="button"
+                    className="icon-btn guided-stepper-btn"
+                    onClick={() => adjustDuration(5)}
+                    disabled={durationMin >= 120}
+                    aria-label="Ajouter 5 minutes"
+                  >
+                    <Plus size={15} aria-hidden="true" />
+                  </button>
+                </div>
               </div>
 
               <div className="field-group">
                 <label className="field-label">
-                  Gêne (0–10) : <strong className="mono">{painScore}/10</strong>
+                  Gêne tendon / genou (0–10) : <strong className="mono">{painScore}/10</strong>
                 </label>
                 <div className="guided-pain-scale" role="radiogroup" aria-label="Gêne ressentie de 0 à 10">
                   {Array.from({ length: 11 }, (_, n) => (
@@ -864,6 +675,8 @@ export function GuidedWorkoutModal({
                         n <= 3 ? 'is-safe' : n <= 5 ? 'is-caution' : 'is-high'
                       }`}
                       onClick={() => setPainScore(n)}
+                      aria-checked={painScore === n}
+                      role="radio"
                     >
                       {n}
                     </button>
@@ -871,7 +684,7 @@ export function GuidedWorkoutModal({
                 </div>
                 {painScore > 3 && (
                   <div className="notice-banner is-warn" style={{ marginTop: 8 }}>
-                    <AlertTriangle size={16} style={{ flexShrink: 0, marginTop: 2 }} />
+                    <AlertTriangle size={16} style={{ flexShrink: 0, marginTop: 2 }} aria-hidden="true" />
                     <span>
                       <strong>Règle HSR (&gt; 3/10) :</strong> gêne légèrement au-dessus du seuil
                       optimal. Réduis le lest ou l’amplitude à la prochaine séance et vérifie la
@@ -916,34 +729,25 @@ export function GuidedWorkoutModal({
                 Précédent
               </button>
 
-              <div className="guided-footer-right">
+              {currentIndex < resolvedEntries.length - 1 ? (
                 <button
                   type="button"
-                  className="btn btn-ghost"
-                  onClick={() => setShowFinishStep(true)}
+                  className="btn btn-strength"
+                  onClick={() => selectExercise(currentIndex + 1)}
                 >
-                  Clôturer
+                  Suivant
+                  <ChevronRight size={16} />
                 </button>
-                {currentIndex < resolvedEntries.length - 1 ? (
-                  <button
-                    type="button"
-                    className="btn btn-primary"
-                    onClick={() => selectExercise(currentIndex + 1)}
-                  >
-                    Suivant
-                    <ChevronRight size={16} />
-                  </button>
-                ) : (
-                  <button
-                    type="button"
-                    className="btn btn-primary"
-                    onClick={() => setShowFinishStep(true)}
-                  >
-                    Terminer
-                    <Check size={16} />
-                  </button>
-                )}
-              </div>
+              ) : (
+                <button
+                  type="button"
+                  className="btn btn-strength"
+                  onClick={openFinishStep}
+                >
+                  Terminer
+                  <Check size={16} />
+                </button>
+              )}
             </>
           ) : (
             <>
@@ -958,9 +762,9 @@ export function GuidedWorkoutModal({
               </button>
               <button
                 type="button"
-                className="btn btn-primary"
+                className="btn btn-strength"
                 onClick={handleSaveWorkout}
-                disabled={isSaving}
+                disabled={isSaving || doneExercisesCount === 0}
               >
                 <CheckCircle2 size={16} />
                 {isSaving ? 'Envoi…' : 'Valider'}

@@ -1242,10 +1242,21 @@
 .workout-strength-ex-meta {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
-  font-size: 0.77rem;
+  gap: 5px 6px;
+  font-size: 0.74rem;
   color: var(--text-secondary);
   padding-left: 15px;
+}
+
+.workout-strength-ex-meta > span {
+  padding: 2px 7px;
+  border-radius: 6px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+}
+
+[data-theme='dark'] .workout-strength-ex-meta > span {
+  border-color: transparent;
 }
 
 .workout-description-box {

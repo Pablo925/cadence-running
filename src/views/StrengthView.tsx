@@ -697,7 +697,7 @@ export function StrengthView({
             </div>
 
             <div className="modal-body">
-              <ExerciseIllustration exercise={detailExercise} animate />
+              <ExerciseIllustration exercise={detailExercise} />
 
               <div className="modal-section strength-detail-specs">
                 <div>
@@ -712,7 +712,7 @@ export function StrengthView({
                     {detailExercise.tempo.label} · {detailExercise.restSec}s
                   </div>
                 </div>
-                <div>
+                <div className="strength-detail-spec-wide">
                   <span className="card-kicker">Matériel</span>
                   <div style={{ fontSize: '0.88rem', fontWeight: 600, marginTop: 2 }}>{detailExercise.equipment}</div>
                 </div>

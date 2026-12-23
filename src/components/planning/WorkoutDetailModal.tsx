@@ -119,6 +119,11 @@ export function WorkoutDetailModal({
       .filter((ex): ex is StrengthExercise => Boolean(ex));
   }, [event, isStrength]);
 
+  const totalStrengthSets = useMemo(
+    () => matchedStrengthExercises.reduce((sum, ex) => sum + ex.setsDefault, 0),
+    [matchedStrengthExercises]
+  );
+
   const objectiveLine = useMemo(
     () => (isRun ? extractObjectiveLine(event.description) : ''),
     [event.description, isRun]
@@ -455,9 +460,15 @@ export function WorkoutDetailModal({
                   </span>
                 </div>
                 <div className="workout-modal-stat">
-                  <span className="workout-modal-stat-label">Charge TSS</span>
+                  <span className="workout-modal-stat-label">
+                    {event.icu_training_load != null ? 'Charge TSS' : 'Séries'}
+                  </span>
                   <span className="workout-modal-stat-val">
-                    {event.icu_training_load != null ? `${Math.round(event.icu_training_load)} TSS` : '—'}
+                    {event.icu_training_load != null
+                      ? `${Math.round(event.icu_training_load)} TSS`
+                      : totalStrengthSets > 0
+                        ? `${totalStrengthSets} séries`
+                        : '—'}
                   </span>
                 </div>
                 <div className="workout-modal-stat">
@@ -480,10 +491,10 @@ export function WorkoutDetailModal({
                         </div>
                         <div className="workout-strength-ex-meta">
                           <span>{MUSCLE_GROUP_META[ex.muscleGroup].shortLabel}</span>
-                          <span>· {ex.equipment}</span>
-                          <span className="mono">· {ex.tempo.label}</span>
+                          <span>{ex.equipment}</span>
+                          <span className="mono">{ex.tempo.label}</span>
                           <span className="mono">
-                            · {ex.setsDefault} × {ex.repsDefault}
+                            {ex.setsDefault} × {ex.repsDefault}
                           </span>
                         </div>
                       </div>
