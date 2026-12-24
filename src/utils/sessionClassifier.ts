@@ -86,6 +86,9 @@ export const TRAINING_LEGEND_KINDS: SessionKind[] = [
 
 const LONG_RUN_FALLBACK_METERS = 11000;
 const LONG_RUN_FALLBACK_SECS = 4200;
+const LONG_RUN_DOMINANT_METERS = 13000;
+const LONG_RUN_DOMINANT_SECS = 4800;
+const LONG_RUN_EMBEDDED_ACTIVE_MAX_RATIO = 0.35;
 
 function normalizeText(value: string): string {
   return value
@@ -99,8 +102,23 @@ function isExplicitLongRunTitle(nameNorm: string): boolean {
     nameNorm.includes('sortie longue') ||
     nameNorm.includes('sortie moyenne') ||
     nameNorm.includes('sortie douce') ||
+    nameNorm.includes('sortie endurance') ||
+    nameNorm.includes('sortie aerobie') ||
+    nameNorm.includes('sortie test') ||
+    /\bsortie\s+spe(?:cifique)?\b/.test(nameNorm) ||
+    nameNorm.includes('sortie progressi') ||
+    nameNorm.includes('sortie allure') ||
+    nameNorm.includes('sortie bloc') ||
+    nameNorm.includes('sortie dominicale') ||
+    nameNorm.includes('sortie week-end') ||
+    nameNorm.includes('sortie weekend') ||
+    nameNorm.includes('sortie prepa') ||
+    /\bsortie\b.*\bdont\b/.test(nameNorm) ||
     nameNorm.includes('long run') ||
-    nameNorm.includes('sortie endurance')
+    nameNorm.includes('long progression') ||
+    nameNorm.includes('long slow distance') ||
+    /\bsl\b/.test(nameNorm) ||
+    /\blsd\b/.test(nameNorm)
   );
 }
 
@@ -209,6 +227,48 @@ function hasStructuredQualityWorkout(event: CalendarEvent): boolean {
   return event.icu_intensity != null && event.icu_intensity >= 82;
 }
 
+function hasEmbeddedBlockTitle(nameNorm: string): boolean {
+  return (
+    /\bdont\b/.test(nameNorm) ||
+    /\bavec\s+(?:\d+\s*(?:min|m|km)|bloc|finish|final)/.test(nameNorm) ||
+    /\bw\/\s*\d/.test(nameNorm)
+  );
+}
+
+function isLongRunWithEmbeddedQuality(
+  event: CalendarEvent,
+  nameNorm: string,
+  distMeters: number,
+  durationSecs: number,
+  isExplicitEasy: boolean
+): boolean {
+  if (distMeters >= LONG_RUN_DOMINANT_METERS || durationSecs >= LONG_RUN_DOMINANT_SECS) {
+    return true;
+  }
+  if (isExplicitEasy) {
+    return false;
+  }
+  if (distMeters < LONG_RUN_FALLBACK_METERS && durationSecs < LONG_RUN_FALLBACK_SECS) {
+    return false;
+  }
+  const steps = event.workout_doc?.steps;
+  if (Array.isArray(steps) && steps.length > 0) {
+    if (hasRepeatedActiveBlock(steps)) {
+      return false;
+    }
+    if (durationSecs > 0) {
+      const active = sumActiveStepVolume(steps);
+      if (
+        active.durationSecs > 0 &&
+        active.durationSecs / durationSecs <= LONG_RUN_EMBEDDED_ACTIVE_MAX_RATIO
+      ) {
+        return true;
+      }
+    }
+  }
+  return hasEmbeddedBlockTitle(nameNorm);
+}
+
 export function classifyCalendarEvent(event: CalendarEvent): SessionKind {
   if (event.category === 'RACE_A' || event.category === 'RACE_B') {
     return 'race';
@@ -226,9 +286,22 @@ export function classifyCalendarEvent(event: CalendarEvent): SessionKind {
   const nameNorm = normalizeText(event.name);
   const distMeters = estimateEventDistanceMeters(event);
   const durationSecs = event.moving_time ?? event.workout_doc?.duration ?? 0;
+  const isExplicitEasy = isExplicitEasyRunTitle(nameNorm);
 
   // Check long runs BEFORE quality keywords so "Sortie Longue Progressif Doux Sous-Seuil" stays 'long'
   if (isExplicitLongRunTitle(nameNorm)) {
+    return 'long';
+  }
+
+  if (
+    isLongRunWithEmbeddedQuality(
+      event,
+      nameNorm,
+      distMeters,
+      durationSecs,
+      isExplicitEasy
+    )
+  ) {
     return 'long';
   }
 
@@ -237,7 +310,6 @@ export function classifyCalendarEvent(event: CalendarEvent): SessionKind {
     return 'quality';
   }
 
-  const isExplicitEasy = isExplicitEasyRunTitle(nameNorm);
   if (!isExplicitEasy && hasStructuredQualityWorkout(event)) {
     return 'quality';
   }
@@ -258,17 +330,29 @@ export function classifyActivity(activity: Activity): SessionKind {
   }
   if (isRunType(activity.type)) {
     const nameNorm = normalizeText(activity.name);
+    const distMeters = activity.distance ?? 0;
+    const durationSecs = activity.moving_time ?? 0;
+    const isExplicitEasy = isExplicitEasyRunTitle(nameNorm);
+
     if (isExplicitLongRunTitle(nameNorm)) {
+      return 'long';
+    }
+    if (distMeters >= LONG_RUN_DOMINANT_METERS || durationSecs >= LONG_RUN_DOMINANT_SECS) {
+      return 'long';
+    }
+    if (
+      !isExplicitEasy &&
+      (distMeters >= LONG_RUN_FALLBACK_METERS || durationSecs >= LONG_RUN_FALLBACK_SECS) &&
+      hasEmbeddedBlockTitle(nameNorm)
+    ) {
       return 'long';
     }
     if (isQualityRunTitle(nameNorm)) {
       return 'quality';
     }
-    const isExplicitEasy = isExplicitEasyRunTitle(nameNorm);
     if (
       !isExplicitEasy &&
-      ((activity.distance ?? 0) >= LONG_RUN_FALLBACK_METERS ||
-        (activity.moving_time ?? 0) >= LONG_RUN_FALLBACK_SECS)
+      (distMeters >= LONG_RUN_FALLBACK_METERS || durationSecs >= LONG_RUN_FALLBACK_SECS)
     ) {
       return 'long';
     }
