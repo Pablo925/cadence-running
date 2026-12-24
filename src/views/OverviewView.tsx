@@ -678,17 +678,9 @@ export function OverviewView({
                 />
               )}
             </svg>
-            <div className="overview-week-title-group">
-              <span className="overview-week-title">
-                {displayedWeek?.titleLabel ?? `Semaine ${planProgress.currentWeekNum}`}
-              </span>
-              {displayedWeek && (
-                <span className="overview-week-dates">
-                  {formatDateFr(displayedWeek.weekStart, 'short')} –{' '}
-                  {formatDateFr(displayedWeek.weekEnd, 'short')}
-                </span>
-              )}
-            </div>
+            <span className="overview-week-title">
+              {displayedWeek?.titleLabel ?? `Semaine ${planProgress.currentWeekNum}`}
+            </span>
           </div>
 
           <div className="overview-week-head-right">
