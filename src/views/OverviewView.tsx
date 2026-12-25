@@ -13,9 +13,6 @@ import {
   ChevronLeft,
   ChevronRight,
   Clock,
-  Flag,
-  Footprints,
-  HeartPulse,
   Moon,
   Mountain,
   Play,
@@ -48,6 +45,7 @@ import {
 import {
   classifyActivity,
   classifyCalendarEvent,
+  cleanCoachNoteTitle,
   cleanEventDisplayName,
   SESSION_KIND_META,
   type SessionKind,
@@ -224,45 +222,6 @@ export function OverviewView({
 
   // Current week Lun-Dim
   const weekStartIso = useMemo(() => getWeekStartIso(todayIso), [todayIso]);
-  const weekEndIso = useMemo(() => addDaysIso(weekStartIso, 6), [weekStartIso]);
-
-  // KPI 1: Weekly volume (actual vs planned)
-  const weeklyVolume = useMemo(() => {
-    let actualMeters = 0;
-    for (const act of activities) {
-      const d = act.start_date_local.slice(0, 10);
-      if (d >= weekStartIso && d <= weekEndIso && isRunType(act.type)) {
-        actualMeters += act.distance ?? 0;
-      }
-    }
-
-    let plannedMeters = 0;
-    let plannedSessions = 0;
-    for (const ev of events) {
-      const d = ev.start_date_local.slice(0, 10);
-      if (
-        d >= weekStartIso &&
-        d <= weekEndIso &&
-        (ev.category === 'WORKOUT' || ev.category === 'RACE_A') &&
-        isRunType(ev.type) &&
-        !isStrengthEvent(ev)
-      ) {
-        const dist = estimateEventDistanceMeters(ev);
-        plannedMeters += dist;
-        plannedSessions += 1;
-      }
-    }
-
-    return {
-      actualMeters,
-      plannedMeters,
-      plannedSessions,
-      pct:
-        plannedMeters > 0
-          ? Math.min(100, Math.round((actualMeters / plannedMeters) * 100))
-          : 0,
-    };
-  }, [activities, events, weekEndIso, weekStartIso]);
 
   // KPI 2: État de forme & Récupération (CTL / ATL / TSB)
   const fitnessLoad = useMemo(() => {
@@ -921,7 +880,6 @@ export function OverviewView({
                     })
                   }
                 >
-                  <Flag size={15} color="var(--accent)" aria-hidden="true" />
                   <span className="overview-goal-text">
                     <span className="overview-goal-name">
                       {mainRace.name
@@ -934,12 +892,12 @@ export function OverviewView({
                     </span>
                   </span>
                 </button>
-                <span className="overview-goal-countdown mono">{raceCountdown.label}</span>
+                <span className="overview-goal-countdown tabular">{raceCountdown.label}</span>
               </div>
 
               <div
                 className="overview-progress-track"
-                style={{ height: 5 }}
+                style={{ height: 4 }}
                 role="progressbar"
                 aria-valuenow={planProgress.pct}
                 aria-valuemin={0}
@@ -956,8 +914,8 @@ export function OverviewView({
 
           <div className="overview-goal-foot">
             {mainRace && raceCountdown ? (
-              <span className="mono overview-goal-progress-meta">
-                Sem. {planProgress.currentWeekNum}/{planProgress.totalWeeks} · {planProgress.pct}%
+              <span className="tabular overview-goal-progress-meta">
+                Sem. {planProgress.currentWeekNum}/{planProgress.totalWeeks} · {planProgress.pct} %
               </span>
             ) : (
               <span />
@@ -966,20 +924,19 @@ export function OverviewView({
             {upcomingHoliday && (
               <button
                 type="button"
-                className="overview-goal-holiday-chip"
+                className="overview-goal-holiday-link"
                 onClick={() => setModalTarget({ event: upcomingHoliday })}
               >
-                <Mountain size={13} color="var(--session-holiday)" aria-hidden="true" />
                 <span>
                   {upcomingHoliday.name
                     .replace(/^Vacances\s+/i, '')
                     .replace(/\s*—\s*/g, ' · ')
                     .replace(/Ski Alpin/i, 'Ski')}
                 </span>
-                <span className="mono overview-goal-holiday-cd">
+                <span className="tabular">
                   {daysBetween(todayIso, upcomingHoliday.start_date_local.slice(0, 10)) > 0
-                    ? `J-${daysBetween(todayIso, upcomingHoliday.start_date_local.slice(0, 10))}`
-                    : 'En cours'}
+                    ? `· J-${daysBetween(todayIso, upcomingHoliday.start_date_local.slice(0, 10))}`
+                    : '· En cours'}
                 </span>
               </button>
             )}
@@ -989,7 +946,7 @@ export function OverviewView({
 
       {/* 2A. Today's Agenda (Planned Remaining + Completed Today + Rest Day) */}
       <section aria-label="Programme du jour">
-        <div className="planning-section-header" style={{ marginBottom: 12 }}>
+        <div className="planning-section-header" style={{ marginBottom: 10 }}>
           <h2>Aujourd&apos;hui</h2>
           {todayCounts.plannedTotal > 0 && todayCounts.plannedRemaining === 0 ? (
             <span className="badge badge-ok">
@@ -999,10 +956,6 @@ export function OverviewView({
           ) : todayCounts.plannedTotal > 0 && todayCounts.plannedCompleted > 0 ? (
             <span className="badge badge-accent">
               {todayCounts.plannedCompleted}/{todayCounts.plannedTotal} faites
-            </span>
-          ) : todayCounts.plannedTotal > 0 ? (
-            <span className="badge badge-accent">
-              {todayCounts.plannedRemaining} à faire
             </span>
           ) : activeHolidayToday ? (
             <span className="badge badge-holiday">
@@ -1014,9 +967,9 @@ export function OverviewView({
               <CheckCircle2 size={13} aria-hidden="true" />
               Sortie libre
             </span>
-          ) : (
+          ) : todayCounts.plannedTotal === 0 ? (
             <span className="badge badge-ok">Repos</span>
-          )}
+          ) : null}
         </div>
 
         {todayCounts.plannedTotal > 0 || todayCounts.bonusCount > 0 ? (
@@ -1044,7 +997,7 @@ export function OverviewView({
                         <div className="overview-session-head">
                           <div className="overview-kicker-row">
                             <span className="overview-kicker-label is-done">
-                              <span className="type-dot is-done" aria-hidden="true" />
+                              <span className="type-dot type-dot-done" aria-hidden="true" />
                               Course{actTime ? ` · ${actTime}` : ''}
                             </span>
                             <span className="badge badge-ok">
@@ -1053,7 +1006,7 @@ export function OverviewView({
                             </span>
                           </div>
 
-                          <h3 className="overview-session-title">{event.name}</h3>
+                          <h3 className="overview-session-title">{cleanEventDisplayName(event)}</h3>
 
                           <div className="overview-metrics-grid">
                             <div className="overview-metric-cell">
@@ -1111,13 +1064,20 @@ export function OverviewView({
                   const durationLabel = completion.strengthLog
                     ? `${completion.strengthLog.durationMin} min`
                     : formatDuration(completion.activity?.moving_time ?? event.moving_time);
+                  const doneBits = [durationLabel];
+                  if (strengthExercises.length > 0) {
+                    doneBits.push(`${strengthExercises.length} exercices`);
+                  }
+                  if (completion.strengthLog?.painScore != null) {
+                    doneBits.push(`Douleur ${completion.strengthLog.painScore}/10`);
+                  }
 
                   return (
                     <article key={String(event.id)} className="card overview-today-card is-done">
                       <div className="overview-session-head">
                         <div className="overview-kicker-row">
                           <span className="overview-kicker-label is-done">
-                            <span className="type-dot is-done" aria-hidden="true" />
+                            <span className="type-dot type-dot-done" aria-hidden="true" />
                             Renfo
                           </span>
                           <span className="badge badge-ok">
@@ -1126,16 +1086,10 @@ export function OverviewView({
                           </span>
                         </div>
 
-                        <h3 className="overview-session-title">{event.name}</h3>
+                        <h3 className="overview-session-title">{cleanEventDisplayName(event)}</h3>
 
                         <div className="overview-session-metrics tabular">
-                          <span>{durationLabel}</span>
-                          {strengthExercises.length > 0 && (
-                            <span>· {strengthExercises.length} exercices</span>
-                          )}
-                          {completion.strengthLog?.painScore != null && (
-                            <span>· Douleur {completion.strengthLog.painScore}/10</span>
-                          )}
+                          {doneBits.join(' · ')}
                         </div>
                       </div>
 
@@ -1168,13 +1122,12 @@ export function OverviewView({
                       <div className="overview-session-head">
                         <div className="overview-kicker-row">
                           <span className="overview-kicker-label is-run">
-                            <span className="type-dot is-run" aria-hidden="true" />
+                            <span className="type-dot type-dot-run" aria-hidden="true" />
                             Course{plannedTime ? ` · ${plannedTime}` : ''}
                           </span>
-                          <span className="overview-status-chip">Aujourd&apos;hui</span>
                         </div>
 
-                        <h3 className="overview-session-title">{event.name}</h3>
+                        <h3 className="overview-session-title">{cleanEventDisplayName(event)}</h3>
 
                         <div className="overview-metrics-grid">
                           <div className="overview-metric-cell">
@@ -1227,6 +1180,12 @@ export function OverviewView({
                 const exercises = matchStrengthExercises(event)
                   .map((id) => STRENGTH_EXERCISE_MAP[id])
                   .filter((ex) => Boolean(ex));
+                const strengthMeta = [
+                  formatDuration(event.moving_time),
+                  exercises.length > 0 ? `${exercises.length} exercices` : 'Protocole HSR',
+                ]
+                  .filter(Boolean)
+                  .join(' · ');
 
                 return (
                   <article
@@ -1236,32 +1195,18 @@ export function OverviewView({
                     <div className="overview-session-head">
                       <div className="overview-kicker-row">
                         <span className="overview-kicker-label is-strength">
-                          <span className="type-dot is-strength" aria-hidden="true" />
+                          <span className="type-dot type-dot-strength" aria-hidden="true" />
                           Renfo{plannedTime ? ` · ${plannedTime}` : ''}
                         </span>
-                        <span className="overview-status-chip">Aujourd&apos;hui</span>
+                        <span className="overview-kicker-meta tabular">{strengthMeta}</span>
                       </div>
 
-                      <h3 className="overview-session-title">{event.name}</h3>
-
-                      <div className="overview-session-metrics tabular">
-                        <span>{formatDuration(event.moving_time)}</span>
-                        <span>
-                          ·{' '}
-                          {exercises.length > 0
-                            ? `${exercises.length} exercices`
-                            : 'Protocole HSR'}
-                        </span>
-                      </div>
+                      <h3 className="overview-session-title">{cleanEventDisplayName(event)}</h3>
 
                       {exercises.length > 0 && (
-                        <div className="overview-ex-badges">
-                          {exercises.map((ex) => (
-                            <span key={ex.id} className="overview-ex-chip">
-                              {ex.shortName}
-                            </span>
-                          ))}
-                        </div>
+                        <p className="overview-ex-summary">
+                          {exercises.map((ex) => ex.shortName).join(' · ')}
+                        </p>
                       )}
                     </div>
 
@@ -1297,12 +1242,12 @@ export function OverviewView({
                           Réalisée
                         </span>
                         <span className="badge">Hors plan</span>
-                        {actTime && <span className="badge mono">{actTime}</span>}
+                        {actTime && <span className="badge tabular">{actTime}</span>}
                       </div>
 
                       <h3 className="overview-session-title">{act.name}</h3>
 
-                      <div className="overview-session-metrics mono">
+                      <div className="overview-session-metrics tabular">
                         {act.distance != null && act.distance > 0 && (
                           <span className="overview-session-metric">
                             <Route size={14} aria-hidden="true" />
@@ -1360,14 +1305,10 @@ export function OverviewView({
                     <h3 className="overview-session-title">{item.title}</h3>
 
                     {(item.durationMin != null || item.painScore != null) && (
-                      <div className="overview-session-metrics mono">
-                        {item.durationMin != null && (
-                          <span className="overview-session-metric">
-                            <Clock size={14} aria-hidden="true" />
-                            {item.durationMin} min
-                          </span>
-                        )}
-                        {item.painScore != null && <span>Douleur {item.painScore}/10</span>}
+                      <div className="overview-session-metrics tabular">
+                        {item.durationMin != null && `${item.durationMin} min`}
+                        {item.durationMin != null && item.painScore != null ? ' · ' : ''}
+                        {item.painScore != null ? `Douleur ${item.painScore}/10` : ''}
                       </div>
                     )}
                   </div>
@@ -1395,21 +1336,11 @@ export function OverviewView({
                     ? ` · Prochaine : ${formatUpcomingDateLabel(nextUpcomingOverall.start_date_local, todayIso)}`
                     : ''}
                 </span>
-                {hasTodayCheckin ? (
+                {hasTodayCheckin && (
                   <span className="badge badge-ok">
                     <CheckCircle2 size={12} aria-hidden="true" />
                     Check-in OK
                   </span>
-                ) : (
-                  <button
-                    type="button"
-                    className="btn btn-ghost btn-sm"
-                    style={{ minHeight: 44 }}
-                    onClick={() => onNavigateTab('health')}
-                  >
-                    <HeartPulse size={14} aria-hidden="true" />
-                    Check-in
-                  </button>
                 )}
               </div>
             )}
@@ -1438,95 +1369,50 @@ export function OverviewView({
                 </div>
               </div>
 
-              {hasTodayCheckin ? (
+              {hasTodayCheckin && (
                 <span className="badge badge-ok" style={{ flexShrink: 0 }}>
                   <CheckCircle2 size={12} aria-hidden="true" />
                   Check-in OK
                 </span>
-              ) : (
-                <button
-                  type="button"
-                  className="btn btn-secondary btn-sm"
-                  style={{ minHeight: 44, flexShrink: 0 }}
-                  onClick={() => onNavigateTab('health')}
-                >
-                  <HeartPulse size={15} aria-hidden="true" />
-                  Check-in
-                </button>
               )}
             </div>
           </article>
         )}
       </section>
 
-      {/* 2B. Featured Upcoming Sessions (Run + Strength, strictly future & uncompleted) */}
-      <section aria-label="Prochaines séances">
-        <div className="planning-section-header" style={{ marginBottom: 12 }}>
-          <h2>À venir</h2>
-          <button
-            type="button"
-            className="btn btn-ghost btn-sm"
-            style={{ minHeight: 44 }}
-            onClick={() => onNavigateTab('planning')}
-          >
-            Planning
-            <ArrowRight size={15} aria-hidden="true" />
-          </button>
-        </div>
+      {/* 2B. Compact Upcoming Sessions (Run + Strength) */}
+      {(nextRun || nextStrength) && (
+        <section aria-label="Prochaines séances">
+          <div className="planning-section-header" style={{ marginBottom: 10 }}>
+            <h2>À venir</h2>
+            <button
+              type="button"
+              className="overview-section-link"
+              onClick={() => onNavigateTab('planning')}
+            >
+              Planning
+              <ArrowRight size={14} aria-hidden="true" />
+            </button>
+          </div>
 
-        <div className="overview-featured-grid">
-          {/* Next Run Card */}
-          {nextRun ? (
-            <article className="card overview-run-card overview-card-run">
-              <div className="overview-session-head">
-                <div className="overview-kicker-row">
-                  <span className="overview-kicker-label is-run">
-                    <span className="type-dot is-run" aria-hidden="true" />
-                    Course · {formatUpcomingDateLabel(nextRun.start_date_local, todayIso)}
-                  </span>
-                  {daysBetween(todayIso, nextRun.start_date_local.slice(0, 10)) > 1 && (
-                    <span className="overview-status-chip">
-                      {formatRelativeGapLabel(nextRun.start_date_local, todayIso)}
-                    </span>
-                  )}
-                </div>
+          <div className="overview-upcoming-list">
+            {nextRun && (() => {
+              const nextRunKind = classifyCalendarEvent(nextRun);
+              const nextRunMeta = SESSION_KIND_META[nextRunKind];
+              const runBits = [
+                formatDistanceKm(estimateEventDistanceMeters(nextRun)),
+                formatDuration(nextRun.moving_time),
+                nextRun.icu_training_load != null
+                  ? `${Math.round(nextRun.icu_training_load)} TSS`
+                  : null,
+              ]
+                .filter(Boolean)
+                .join(' · ');
 
-                <h3 className="overview-session-title">{nextRun.name}</h3>
-
-                <div className="overview-metrics-grid">
-                  <div className="overview-metric-cell">
-                    <span className="overview-metric-label">Durée</span>
-                    <span className="overview-metric-val tabular">
-                      {formatDuration(nextRun.moving_time)}
-                    </span>
-                  </div>
-                  <div className="overview-metric-cell">
-                    <span className="overview-metric-label">Distance</span>
-                    <span className="overview-metric-val tabular">
-                      {formatDistanceKm(estimateEventDistanceMeters(nextRun))}
-                    </span>
-                  </div>
-                  <div className="overview-metric-cell">
-                    <span className="overview-metric-label">Charge</span>
-                    <span className="overview-metric-val tabular">
-                      {nextRun.icu_training_load != null
-                        ? `${Math.round(nextRun.icu_training_load)} TSS`
-                        : '—'}
-                    </span>
-                  </div>
-                </div>
-              </div>
-
-              {nextRunSegments.length > 0 && (
-                <div>
-                  <WorkoutProfileChart segments={nextRunSegments} compact />
-                </div>
-              )}
-
-              <div className="overview-card-actions">
+              return (
                 <button
                   type="button"
-                  className="btn btn-primary"
+                  className="card overview-upcoming-card"
                   onClick={() =>
                     setModalTarget({
                       event: nextRun,
@@ -1534,181 +1420,104 @@ export function OverviewView({
                     })
                   }
                 >
-                  Voir les blocs
-                </button>
-              </div>
-            </article>
-          ) : (
-            <article className="card overview-run-card overview-card-run">
-              <div className="overview-kicker-label is-run">
-                <span className="type-dot is-run" aria-hidden="true" />
-                Course
-              </div>
-              <p className="view-subtitle">Aucune course planifiée.</p>
-            </article>
-          )}
+                  <div className="overview-kicker-row">
+                    <span
+                      className="overview-kicker-label"
+                      style={{ color: nextRunMeta.colorVar }}
+                    >
+                      <span
+                        className="type-dot"
+                        style={{ background: nextRunMeta.colorVar }}
+                        aria-hidden="true"
+                      />
+                      {formatUpcomingDateLabel(nextRun.start_date_local, todayIso)}
+                    </span>
+                    <span className="overview-upcoming-right">
+                      {daysBetween(todayIso, nextRun.start_date_local.slice(0, 10)) > 1 && (
+                        <span>{formatRelativeGapLabel(nextRun.start_date_local, todayIso)}</span>
+                      )}
+                      <ChevronRight size={15} aria-hidden="true" />
+                    </span>
+                  </div>
 
-          {/* Next Strength Companion Card */}
-          {nextStrength ? (
-            <article className="card overview-strength-card overview-card-strength">
-              <div className="overview-session-head">
+                  <div className="overview-upcoming-title">{cleanEventDisplayName(nextRun)}</div>
+                  <div className="overview-upcoming-meta tabular">{runBits}</div>
+
+                  {nextRunSegments.length > 0 && (
+                    <div className="overview-upcoming-profile">
+                      <WorkoutProfileChart segments={nextRunSegments} compact />
+                    </div>
+                  )}
+                </button>
+              );
+            })()}
+
+            {nextStrength && (
+              <button
+                type="button"
+                className="card overview-upcoming-card"
+                onClick={() => setModalTarget({ event: nextStrength })}
+              >
                 <div className="overview-kicker-row">
                   <span className="overview-kicker-label is-strength">
-                    <span className="type-dot is-strength" aria-hidden="true" />
-                    Renfo · {formatUpcomingDateLabel(nextStrength.start_date_local, todayIso)}
+                    <span className="type-dot type-dot-strength" aria-hidden="true" />
+                    {formatUpcomingDateLabel(nextStrength.start_date_local, todayIso)}
                   </span>
-                  {daysBetween(todayIso, nextStrength.start_date_local.slice(0, 10)) > 1 && (
-                    <span className="overview-status-chip">
-                      {formatRelativeGapLabel(nextStrength.start_date_local, todayIso)}
-                    </span>
-                  )}
-                </div>
-
-                <h3 className="overview-session-title">{nextStrength.name}</h3>
-
-                <div className="overview-session-metrics tabular">
-                  <span>{formatDuration(nextStrength.moving_time)}</span>
-                  <span>
-                    ·{' '}
-                    {nextStrengthExercises.length > 0
-                      ? `${nextStrengthExercises.length} exercices`
-                      : 'Protocole HSR'}
+                  <span className="overview-upcoming-right">
+                    {daysBetween(todayIso, nextStrength.start_date_local.slice(0, 10)) > 1 && (
+                      <span>{formatRelativeGapLabel(nextStrength.start_date_local, todayIso)}</span>
+                    )}
+                    <ChevronRight size={15} aria-hidden="true" />
                   </span>
                 </div>
 
-                {nextStrengthExercises.length > 0 && (
-                  <div className="overview-ex-badges">
-                    {nextStrengthExercises.map((ex) => (
-                      <span key={ex.id} className="overview-ex-chip">
-                        {ex.shortName}
-                      </span>
-                    ))}
-                  </div>
-                )}
-              </div>
-
-              <div className="overview-card-actions">
-                <button
-                  type="button"
-                  className="btn btn-strength"
-                  onClick={() => onOpenStrengthEvent(nextStrength)}
-                >
-                  <Play size={15} aria-hidden="true" />
-                  Démarrer
-                </button>
-                <button
-                  type="button"
-                  className="btn btn-secondary"
-                  onClick={() => setModalTarget({ event: nextStrength })}
-                >
-                  Détails
-                </button>
-              </div>
-            </article>
-          ) : (
-            <article className="card overview-strength-card overview-card-strength">
-              <div className="overview-session-head">
-                <span className="overview-kicker-label is-strength">
-                  <span className="type-dot is-strength" aria-hidden="true" />
-                  Renfo
-                </span>
-                <p className="view-subtitle">Aucun renfo planifié.</p>
-              </div>
-              <div className="overview-card-actions">
-                <button
-                  type="button"
-                  className="btn btn-secondary"
-                  onClick={() => onNavigateTab('strength')}
-                >
-                  Renfo
-                </button>
-              </div>
-            </article>
-          )}
-        </div>
-      </section>
-
-      {/* 3. 4 Form KPIs (.grid-4) */}
-      <section aria-label="Indicateurs de forme">
-        <div className="grid-4">
-          {/* KPI 1: Weekly Volume */}
-          <div className="kpi-card">
-            <div className="kpi-label">
-              <span>Volume</span>
-              <span className="kpi-pct tabular" style={{ color: 'var(--status-ok)' }}>
-                {weeklyVolume.pct}%
-              </span>
-            </div>
-            <div className="kpi-value">
-              {formatDistanceKm(weeklyVolume.actualMeters, 1)}
-            </div>
-            <div className="kpi-meta tabular">
-              / {formatDistanceKm(weeklyVolume.plannedMeters, 1)}
-            </div>
-            <div className="overview-progress-track" style={{ marginTop: 'auto', height: 5 }}>
-              <div
-                className="overview-progress-fill"
-                style={{
-                  width: `${weeklyVolume.pct}%`,
-                  background: 'var(--status-ok)',
-                }}
-              />
-            </div>
+                <div className="overview-upcoming-title">
+                  {cleanEventDisplayName(nextStrength)}
+                </div>
+                <div className="overview-upcoming-meta tabular">
+                  {formatDuration(nextStrength.moving_time)} ·{' '}
+                  {nextStrengthExercises.length > 0
+                    ? `${nextStrengthExercises.length} exercices`
+                    : 'Protocole HSR'}
+                </div>
+              </button>
+            )}
           </div>
+        </section>
+      )}
 
-          {/* KPI 2: État de forme & Récupération */}
-          <div className="kpi-card">
-            <div className="kpi-label">
-              <span>Forme</span>
-              <span className={fitnessLoad.readiness.badgeClass}>
-                {fitnessLoad.readiness.shortLabel}
-              </span>
-            </div>
-            <div className="kpi-value">
+      {/* 3. Unified 3-Column Form & Health KPI Band */}
+      <section className="card overview-kpi-band" aria-label="Indicateurs de forme">
+        <div className="overview-kpi-band-grid">
+          <button
+            type="button"
+            className="overview-kpi-cell"
+            onClick={() => onNavigateTab('progress')}
+          >
+            <span className="overview-kpi-cell-label">Forme</span>
+            <span
+              className="overview-kpi-cell-val tabular"
+              style={{ color: fitnessLoad.readiness.colorVar }}
+            >
               {fitnessLoad.readiness.hasData
-                ? `TSB ${formatSignedTsb(fitnessLoad.readiness.tsb, 1)}`
-                : fitnessLoad.readiness.headline}
-            </div>
-            <div className="readiness-mini-gauge" aria-label="Jauge de fraîcheur 5 zones">
-              <div className="readiness-gauge-bar" role="presentation">
-                <div className="readiness-gauge-seg is-overload" />
-                <div className="readiness-gauge-seg is-productive" />
-                <div className="readiness-gauge-seg is-balanced" />
-                <div className="readiness-gauge-seg is-fresh" />
-                <div className="readiness-gauge-seg is-detraining" />
-              </div>
-              {fitnessLoad.readiness.hasData && (
-                <div
-                  className="readiness-gauge-cursor"
-                  style={{ left: `${fitnessLoad.readiness.gaugePct}%` }}
-                  aria-hidden="true"
-                />
-              )}
-            </div>
-            <div className="kpi-meta tabular">
-              CTL{' '}
-              {fitnessLoad.readiness.ctl != null
-                ? Math.round(fitnessLoad.readiness.ctl)
-                : '—'}{' '}
-              · ATL{' '}
-              {fitnessLoad.readiness.atl != null
-                ? Math.round(fitnessLoad.readiness.atl)
+                ? formatSignedTsb(fitnessLoad.readiness.tsb, 1)
                 : '—'}
-            </div>
-          </div>
+            </span>
+            <span className="overview-kpi-cell-sub">{fitnessLoad.readiness.shortLabel}</span>
+          </button>
 
-          {/* KPI 3: Average Cadence 30d */}
-          <div className="kpi-card">
-            <div className="kpi-label">
-              <span>Cadence 30j</span>
-              <Footprints size={14} color="var(--zone-z2)" aria-hidden="true" />
-            </div>
-            <div className="kpi-value">
-              {cadenceStats.avgSpm !== null ? `${cadenceStats.avgSpm}` : '—'}
+          <button
+            type="button"
+            className="overview-kpi-cell"
+            onClick={() => onNavigateTab('progress')}
+          >
+            <span className="overview-kpi-cell-label">Cadence 30j</span>
+            <span className="overview-kpi-cell-val tabular">
+              {cadenceStats.avgSpm !== null ? cadenceStats.avgSpm : '—'}
               {cadenceStats.avgSpm !== null && <span className="kpi-unit"> spm</span>}
-            </div>
-            <div
-              className="kpi-meta"
+            </span>
+            <span
+              className="overview-kpi-cell-sub"
               style={
                 cadenceStats.avgSpm !== null && cadenceStats.avgSpm >= 166
                   ? { color: 'var(--status-ok)', fontWeight: 600 }
@@ -1716,23 +1525,22 @@ export function OverviewView({
               }
             >
               {cadenceStats.avgSpm !== null && cadenceStats.avgSpm >= 166
-                ? 'Dans la cible 166–170'
+                ? 'Cible OK'
                 : 'Cible 166–170'}
-            </div>
-          </div>
+            </span>
+          </button>
 
-          {/* KPI 4: Health, Biometrics & Sleep (entire card tappable) */}
           <button
             type="button"
-            className="kpi-card kpi-card-interactive"
+            className="overview-kpi-cell"
             onClick={() => onNavigateTab('health', 'trends')}
             aria-label="Voir les tendances santé et récupération"
           >
-            <div className="kpi-label">
+            <span className="overview-kpi-cell-label">
               <span>Santé</span>
-              <ChevronRight size={14} color="var(--text-muted)" aria-hidden="true" />
-            </div>
-            <div className="kpi-value">
+              <ChevronRight size={13} color="var(--text-muted)" aria-hidden="true" />
+            </span>
+            <span className="overview-kpi-cell-val tabular">
               {healthSnapshot.latestHrv?.hrv != null ? (
                 <>
                   {Math.round(healthSnapshot.latestHrv.hrv)}
@@ -1751,71 +1559,70 @@ export function OverviewView({
               ) : (
                 '—'
               )}
-            </div>
-            <div className="kpi-meta tabular">
-              {healthSnapshot.latestHrv?.hrv != null && healthSnapshot.restingHrValue != null
-                ? `FC ${Math.round(healthSnapshot.restingHrValue)} · `
-                : ''}
+            </span>
+            <span className="overview-kpi-cell-sub tabular">
               {formatSleepHours(healthSnapshot.latestSleep?.sleepSecs)}
               {healthSnapshot.latestCheckin &&
               (healthSnapshot.latestHrv?.hrv != null || healthSnapshot.restingHrValue != null)
                 ? ` · Ach. ${healthSnapshot.latestCheckin.meta.achillesPain ?? '—'}/10`
                 : ''}
-            </div>
+            </span>
           </button>
         </div>
       </section>
 
-      {/* 5. Latest Coach Note / Wellness Note + Check-in Shortcut */}
-      <section className="card overview-coach-card" aria-label="Bilan et consigne coach">
-        <div className="overview-coach-body">
+      {/* 4. Latest Coach Note (Directly Clickable) */}
+      {latestCoachBrief && (
+        <button
+          type="button"
+          className="card overview-coach-card-btn"
+          onClick={() => {
+            if (latestCoachBrief.event) {
+              setModalTarget({ event: latestCoachBrief.event });
+            } else {
+              onNavigateTab('health');
+            }
+          }}
+        >
           <div className="overview-kicker-row">
             <span className="overview-kicker-label is-done">
-              <span className="type-dot is-done" aria-hidden="true" />
-              {latestCoachBrief?.kind === 'wellness' ? 'Dernier ressenti' : 'Bilan Coach'}
+              <span className="type-dot type-dot-done" aria-hidden="true" />
+              {latestCoachBrief.kind === 'wellness' ? 'Dernier ressenti' : 'Bilan Coach'}
             </span>
-            {latestCoachBrief && (
-              <span className="overview-status-chip tabular">
-                {formatDateFr(latestCoachBrief.dateIso, 'medium')}
-              </span>
-            )}
+            <span className="overview-upcoming-right tabular">
+              <span>{formatDateFr(latestCoachBrief.dateIso, 'medium')}</span>
+              <ChevronRight size={15} aria-hidden="true" />
+            </span>
           </div>
 
-          {latestCoachBrief && (
-            <h3 className="overview-coach-title">
-              {latestCoachBrief.title.replace(/^Bilan\s+Coach\s*[—–-]\s*/i, '').trim()}
-            </h3>
-          )}
+          <div className="overview-coach-title">
+            {cleanCoachNoteTitle(latestCoachBrief.title)}
+          </div>
 
-          {latestCoachBrief && latestCoachBrief.body ? (
+          {latestCoachBrief.body && (
             <p className="overview-coach-excerpt">
               {extractSummaryExcerpt(latestCoachBrief.body, 175)}
             </p>
-          ) : (
-            <p className="overview-coach-excerpt">Aucune note récente.</p>
           )}
-        </div>
+        </button>
+      )}
 
-        <div className="overview-card-actions" style={{ flexShrink: 0 }}>
-          {latestCoachBrief?.event && (
-            <button
-              type="button"
-              className="btn btn-secondary"
-              onClick={() => setModalTarget({ event: latestCoachBrief.event })}
-            >
-              Lire
-            </button>
-          )}
+      {/* 5. Dedicated Daily Check-in Row (when not yet logged today) */}
+      {!hasTodayCheckin && (
+        <section className="card overview-checkin-row" aria-label="Check-in quotidien">
+          <div className="overview-checkin-copy">
+            <div className="overview-checkin-title">Check-in du jour</div>
+            <div className="overview-checkin-sub">Achille, TFL &amp; raideur matinale</div>
+          </div>
           <button
             type="button"
-            className="btn btn-primary"
+            className="btn btn-primary btn-sm"
             onClick={() => onNavigateTab('health')}
           >
-            <HeartPulse size={16} aria-hidden="true" />
-            Check-in
+            Saisir
           </button>
-        </div>
-      </section>
+        </section>
+      )}
 
       {modalTarget && (
         <WorkoutDetailModal

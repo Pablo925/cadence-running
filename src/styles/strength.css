@@ -48,6 +48,24 @@
   transform: scale(1.2);
 }
 
+.strength-subtabs {
+  width: 100%;
+}
+
+.strength-subtabs .segmented-btn {
+  flex: 1;
+}
+
+@media (min-width: 720px) {
+  .strength-subtabs {
+    width: auto;
+  }
+
+  .strength-subtabs .segmented-btn {
+    flex: 0 0 auto;
+  }
+}
+
 /* Planned Session Hero Card */
 .strength-plan-hero {
   display: flex;
@@ -58,7 +76,7 @@
 .strength-plan-hero-top {
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 12px;
 }
 
 @media (min-width: 860px) {
@@ -69,61 +87,99 @@
   }
 }
 
-.strength-plan-badges {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin-bottom: 8px;
+.strength-plan-kicker {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.7rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--zone-strength);
+  margin-bottom: 6px;
 }
 
 .strength-plan-title {
-  font-size: 1.25rem;
-  margin-bottom: 6px;
+  font-size: 1.14rem;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  line-height: 1.25;
 }
 
 .strength-plan-desc {
   color: var(--text-secondary);
-  font-size: 0.9rem;
+  font-size: 0.88rem;
   max-width: 62ch;
 }
 
 .strength-plan-actions {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 6px;
   flex-shrink: 0;
 }
 
-.strength-plan-pills {
+.strength-plan-list {
   display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  padding-top: 10px;
+  flex-direction: column;
   border-top: 1px solid var(--border);
 }
 
-.strength-plan-ex-chip {
-  display: inline-flex;
+.strength-plan-ex-row {
+  width: 100%;
+  display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 6px 11px;
-  border-radius: var(--radius-pill);
-  border: 1px solid var(--border);
-  background: var(--surface-2);
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 2px;
+  min-height: 42px;
+  border: none;
+  border-bottom: 1px solid var(--border);
+  background: transparent;
   color: var(--text);
-  font-size: 0.8rem;
-  font-weight: 600;
-  transition: border-color 0.15s ease, background-color 0.15s ease;
+  font-size: 0.86rem;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 0.14s ease;
 }
 
-.strength-plan-ex-chip:hover {
-  border-color: var(--border-strong);
-  background: var(--surface);
+.strength-plan-ex-row:last-child {
+  border-bottom: none;
+  padding-bottom: 2px;
+}
+
+.strength-plan-ex-row:hover {
+  background: var(--surface-2);
+}
+
+.strength-plan-ex-left {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+}
+
+.strength-plan-ex-name {
+  font-weight: 500;
+  color: var(--text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.strength-plan-ex-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 0.8rem;
+  font-weight: 500;
+  color: var(--text-secondary);
+  flex-shrink: 0;
 }
 
 .strength-priority-dot {
-  width: 7px;
-  height: 7px;
+  width: 6px;
+  height: 6px;
   border-radius: 50%;
   flex-shrink: 0;
 }
@@ -471,9 +527,9 @@
 }
 
 .guided-step-pill.is-active {
-  border-color: var(--zone-strength);
-  background: var(--zone-strength-soft);
-  color: var(--zone-strength);
+  border-color: color-mix(in srgb, var(--zone-strength) 55%, var(--border));
+  background: var(--surface-elevated);
+  color: var(--text);
 }
 
 .guided-step-pill.is-done {
@@ -513,7 +569,7 @@
 }
 
 .guided-progress-track {
-  height: 3px;
+  height: 2.5px;
   width: 100%;
   flex-shrink: 0;
   background: var(--border);
@@ -543,10 +599,10 @@
 
 .guided-prescription-main {
   font-family: var(--font-display);
-  font-size: 1.18rem;
-  font-weight: 800;
+  font-size: 1.12rem;
+  font-weight: 700;
   letter-spacing: -0.02em;
-  line-height: 1.15;
+  line-height: 1.18;
   margin-top: 2px;
   color: var(--text);
 }

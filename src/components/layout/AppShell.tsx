@@ -180,14 +180,24 @@ export function AppShell({ activeTab, onSelectTab, onOpenSettings, children }: A
             <BrandMark />
           </div>
           <div className="brand-text">
-            <span className="brand-title">Cadence</span>
+            <span className="brand-title">
+              {activeTab === 'overview'
+                ? 'Cadence'
+                : activeTab === 'planning'
+                  ? 'Planning'
+                  : activeTab === 'progress'
+                    ? 'Progrès'
+                    : activeTab === 'strength'
+                      ? 'Renforcement'
+                      : 'Santé'}
+            </span>
           </div>
         </div>
 
         <div className="mobile-topbar-actions">
           <button
             type="button"
-            className={`topbar-sync-pill ${syncMode === 'live' ? 'is-live' : 'is-preview'}`}
+            className="topbar-icon-btn topbar-sync-btn"
             onClick={syncMode === 'live' ? () => void refreshData() : onOpenSettings}
             disabled={isSyncing}
             aria-label={
@@ -195,10 +205,17 @@ export function AppShell({ activeTab, onSelectTab, onOpenSettings, children }: A
                 ? 'Synchroniser maintenant avec Intervals.icu'
                 : 'Mode aperçu — ouvrir les réglages de connexion'
             }
+            title={syncMode === 'live' ? 'Synchroniser' : 'Mode Aperçu'}
           >
-            <span className="topbar-sync-dot" aria-hidden="true" />
-            <span>{syncMode === 'live' ? 'Live' : 'Aperçu'}</span>
-            <RefreshCw size={11} className={isSyncing ? 'spin-icon' : ''} aria-hidden="true" />
+            <RefreshCw size={15} className={isSyncing ? 'spin-icon' : ''} aria-hidden="true" />
+            {(syncMode !== 'live' || pendingLocalCount > 0 || Boolean(syncError)) && (
+              <span
+                className={`topbar-status-badge ${
+                  syncError ? 'is-alert' : 'is-warn'
+                }`}
+                aria-hidden="true"
+              />
+            )}
           </button>
 
           <button
@@ -295,7 +312,8 @@ export function AppShell({ activeTab, onSelectTab, onOpenSettings, children }: A
         {children}
       </main>
 
-      {/* Mobile Bottom Tab Bar */}
+      {/* Mobile Bottom Fade & Opaque Floating Pill Dock */}
+      <div className="mobile-bottombar-fade" aria-hidden="true" />
       <nav className="mobile-bottombar" aria-label="Navigation mobile">
         {NAV_ITEMS.map((item) => {
           const Icon = item.icon;
@@ -308,7 +326,7 @@ export function AppShell({ activeTab, onSelectTab, onOpenSettings, children }: A
               onClick={() => onSelectTab(item.id)}
               aria-current={isActive ? 'page' : undefined}
             >
-              <Icon size={19} strokeWidth={isActive ? 2.3 : 1.9} aria-hidden="true" />
+              <Icon size={19} strokeWidth={isActive ? 2.2 : 1.85} aria-hidden="true" />
               <span>{item.mobileLabel}</span>
             </button>
           );

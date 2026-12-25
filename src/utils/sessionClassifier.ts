@@ -362,8 +362,40 @@ export function classifyActivity(activity: Activity): SessionKind {
 }
 
 export function cleanEventDisplayName(event: CalendarEvent): string {
-  if (isStrengthNoteEvent(event)) {
-    return event.name.replace(/^\[RENFO FAIT\]\s*/i, '').trim() || 'Renforcement';
+  let raw = event.name ?? '';
+  if (isStrengthEvent(event) || isStrengthNoteEvent(event)) {
+    raw = raw.replace(/^\[RENFO FAIT\]\s*/i, '');
+    raw = raw.replace(/^Renfo\s+Maison\s+/i, '');
   }
-  return event.name;
+  // Remove trailing redundant metric parentheses like "(11.2 km)", "(22 min)", "(1h15)"
+  raw = raw.replace(/\s*\(\s*\d+(?:[.,]\d+)?\s*(?:km|min|m|h(?:\s*\d+)?)\s*\)\s*$/i, '');
+  // Normalize tight middot spacing (e.g. "S2-3·Sortie" -> "S2-3 · Sortie")
+  raw = raw.replace(/\s*·\s*/g, ' · ').replace(/\s{2,}/g, ' ').trim();
+  if (!raw) {
+    return isStrengthNoteEvent(event) ? 'Renforcement' : event.name;
+  }
+  return raw;
+}
+
+export function cleanCoachNoteTitle(title: string): string {
+  return (
+    title
+      .replace(/^\[COACH\]\s*/i, '')
+      .replace(/^(?:Bilan|Note)\s+Coach\s*[—–\-:]\s*/i, '')
+      .replace(/\s*·\s*/g, ' · ')
+      .trim() || title
+  );
+}
+
+export function compactGuidedKicker(title: string): string {
+  const cleaned = title
+    .replace(/^\[RENFO FAIT\]\s*/i, '')
+    .replace(/^Renfo\s+Maison\s+/i, '')
+    .replace(/\s*\(\s*\d+(?:[.,]\d+)?\s*(?:min|h(?:\s*\d+)?)\s*\)\s*$/i, '')
+    .trim();
+  const shortPart = cleaned.split(/\s*[—–]\s*/)[0]?.trim() || cleaned;
+  if (shortPart.length <= 24) {
+    return `${shortPart} · Renfo guidé`;
+  }
+  return 'Renfo guidé';
 }

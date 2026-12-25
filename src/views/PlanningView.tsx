@@ -27,6 +27,7 @@ import {
 import {
   classifyActivity,
   classifyCalendarEvent,
+  cleanCoachNoteTitle,
   cleanEventDisplayName,
   SESSION_KIND_META,
 } from '../utils/sessionClassifier';
@@ -281,7 +282,7 @@ export function PlanningView({ onOpenStrengthEvent, onOpenActivity }: PlanningVi
 
       const relWeekIdx = Math.round(daysBetween(planAnchorWeekStart, weekStart) / 7);
       const weekLabel = relWeekIdx >= 0 ? `S${relWeekIdx + 1}` : `S${relWeekIdx}`;
-      const weekPillLabel = relWeekIdx >= 0 ? `SEMAINE ${relWeekIdx + 1}` : `S${relWeekIdx}`;
+      const weekPillLabel = relWeekIdx >= 0 ? `Semaine ${relWeekIdx + 1}` : `S${relWeekIdx}`;
       const isPast = weekEnd < todayIso;
       const isCurrent = weekStart === currentWeekStart;
 
@@ -323,7 +324,7 @@ export function PlanningView({ onOpenStrengthEvent, onOpenActivity }: PlanningVi
     <div className="view-stack">
       <h1 className="sr-only">Planning</h1>
 
-      {/* RUNNA-INSPIRED DAY-BY-DAY WEEKLY CALENDAR VIEW */}
+      {/* Day-by-Day Weekly Calendar View */}
       <div className="planning-weeks-list">
         {weekGroups.map((week) => {
           const kmPct =
@@ -339,32 +340,31 @@ export function PlanningView({ onOpenStrengthEvent, onOpenActivity }: PlanningVi
               >
                 <div className="cal-week-header">
                   <div className="cal-week-title-row">
-                    <h2 className="cal-week-range">
-                      Du {formatDateFr(week.weekStart, 'short')} au{' '}
-                      {formatDateFr(week.weekEnd, 'short')}
-                    </h2>
+                    <div>
+                      <h2 className="cal-week-range">
+                        {formatDateFr(week.weekStart, 'short')} –{' '}
+                        {formatDateFr(week.weekEnd, 'short')}
+                      </h2>
+                      <div className="cal-week-subline">
+                        <span>{week.phase}</span>
+                        <span>·</span>
+                        <span className="tabular">
+                          {week.runCount} Run · {week.strengthCount} Renfo
+                        </span>
+                      </div>
+                    </div>
+
                     <span className={`cal-week-pill ${week.isCurrent ? 'is-current' : ''}`}>
                       {week.weekPillLabel}
-                    </span>
-                    <span
-                      className={`badge ${
-                        week.phase === 'Course Semi-Marathon'
-                          ? 'badge-race'
-                          : week.phase.includes('Ski')
-                            ? 'badge-holiday'
-                            : ''
-                      }`}
-                    >
-                      {week.phase}
                     </span>
                   </div>
 
                   <div className="cal-week-summary-row">
-                    <span className="mono">
-                      Total : <strong>{formatDistanceKm(week.actualKmMeters, 1)}</strong>
+                    <span className="tabular">
+                      <strong>{(week.actualKmMeters / 1000).toFixed(1).replace('.', ',')}</strong>
                       {week.plannedKmMeters > 0
                         ? ` / ${formatDistanceKm(week.plannedKmMeters, 1)}`
-                        : ''}
+                        : ' km'}
                     </span>
 
                     {week.plannedKmMeters > 0 && (
@@ -373,12 +373,8 @@ export function PlanningView({ onOpenStrengthEvent, onOpenActivity }: PlanningVi
                       </div>
                     )}
 
-                    <span className="mono">
-                      {week.runCount} Run · {week.strengthCount} Renfo
-                    </span>
-
                     {(week.isCurrent || week.isPast) && week.plannedTotal > 0 && (
-                      <span className="mono cal-week-done-stat">
+                      <span className="tabular cal-week-done-stat">
                         {week.completedTotal}/{week.plannedTotal} faites
                       </span>
                     )}
@@ -395,7 +391,7 @@ export function PlanningView({ onOpenStrengthEvent, onOpenActivity }: PlanningVi
                         >
                           <Mountain size={14} aria-hidden="true" />
                           <span>{hol.name}</span>
-                          <span className="mono cal-holiday-dates">
+                          <span className="tabular cal-holiday-dates">
                             {formatDateFr(hol.start_date_local, 'short')}
                             {hol.end_date_local
                               ? ` – ${formatDateFr(hol.end_date_local, 'short')}`
@@ -415,6 +411,20 @@ export function PlanningView({ onOpenStrengthEvent, onOpenActivity }: PlanningVi
                       const isEmpty =
                         totalCards === 0 && day.coachNotes.length === 0;
 
+                      if (isEmpty && !isToday) {
+                        return (
+                          <div key={day.dateIso} className="cal-day-row is-rest">
+                            <div className="cal-day-gutter is-rest">
+                              <span className="cal-day-weekday">
+                                {formatDateFr(day.dateIso, 'weekday').toUpperCase()}
+                              </span>
+                              <span className="cal-day-num-inline tabular">{dayNum}</span>
+                            </div>
+                            <div className="cal-day-rest">Repos</div>
+                          </div>
+                        );
+                      }
+
                       return (
                         <div
                           key={day.dateIso}
@@ -424,7 +434,7 @@ export function PlanningView({ onOpenStrengthEvent, onOpenActivity }: PlanningVi
                             <span className={`cal-day-weekday ${isToday ? 'is-today' : ''}`}>
                               {formatDateFr(day.dateIso, 'weekday').toUpperCase()}
                             </span>
-                            <span className={`cal-day-num mono ${isToday ? 'is-today' : ''}`}>
+                            <span className={`cal-day-num tabular ${isToday ? 'is-today' : ''}`}>
                               {dayNum}
                             </span>
                           </div>
@@ -491,13 +501,13 @@ export function PlanningView({ onOpenStrengthEvent, onOpenActivity }: PlanningVi
                                             </span>
                                             {isDone && (
                                               <CheckCircle2
-                                                size={17}
+                                                size={16}
                                                 className="cal-check-icon"
                                                 aria-label="Séance réalisée"
                                               />
                                             )}
                                           </div>
-                                          <span className="cal-session-meta mono">{subtitle}</span>
+                                          <span className="cal-session-meta tabular">{subtitle}</span>
                                         </button>
                                       );
                                     })}
@@ -523,12 +533,12 @@ export function PlanningView({ onOpenStrengthEvent, onOpenActivity }: PlanningVi
                                           <div className="cal-session-card-top">
                                             <span className="cal-session-title">{act.name}</span>
                                             <CheckCircle2
-                                              size={17}
+                                              size={16}
                                               className="cal-check-icon"
                                               aria-label="Activité réalisée"
                                             />
                                           </div>
-                                          <span className="cal-session-meta mono">
+                                          <span className="cal-session-meta tabular">
                                             {act.distance && act.distance > 0
                                               ? `${formatDistanceKm(act.distance, 1)} · ${formatDuration(act.moving_time)} · ${formatPaceFromSpeed(act.average_speed)}`
                                               : formatDuration(act.moving_time)}
@@ -549,7 +559,9 @@ export function PlanningView({ onOpenStrengthEvent, onOpenActivity }: PlanningVi
                                         onClick={() => setModalTarget({ event: note })}
                                       >
                                         <StickyNote size={13} aria-hidden="true" />
-                                        <span className="cal-note-pill-text">{note.name}</span>
+                                        <span className="cal-note-pill-text">
+                                          {cleanCoachNoteTitle(note.name)}
+                                        </span>
                                       </button>
                                     ))}
                                   </div>

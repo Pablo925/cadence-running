@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
   AlertTriangle,
-  Calendar,
   CheckCircle2,
   ChevronDown,
+  ChevronRight,
   ChevronUp,
   Clock,
   Dumbbell,
@@ -25,6 +25,7 @@ import type {
 } from '../types/training';
 import { useTraining } from '../context/TrainingContext';
 import { buildEventCompletionMap, buildUnifiedStrengthLogs, isStrengthEvent } from '../utils/sessionMatching';
+import { cleanEventDisplayName } from '../utils/sessionClassifier';
 import { matchStrengthExercises } from '../utils/workoutParser';
 import { formatDateFr, formatDuration, toLocalDateIso } from '../utils/formatters';
 import { useModalBackClose } from '../utils/useModalBackClose';
@@ -245,9 +246,9 @@ export function StrengthView({
     <section className="view-stack">
       {/* Header */}
       <header className="view-header">
-        <h1>Renforcement</h1>
+        <h1 className="view-title-desktop">Renforcement</h1>
 
-        <div className="segmented" role="tablist" aria-label="Sous-onglets renforcement">
+        <div className="segmented strength-subtabs" role="tablist" aria-label="Sous-onglets renforcement">
           <button
             type="button"
             role="tab"
@@ -285,25 +286,22 @@ export function StrengthView({
           <div className="card strength-plan-hero">
             <div className="strength-plan-hero-top">
               <div style={{ minWidth: 0, flex: 1 }}>
-                <div className="strength-plan-badges">
-                  <span className="badge badge-strength">
-                    <Calendar size={12} />
-                    Prochaine séance
+                <div className="strength-plan-kicker tabular">
+                  <span className="type-dot type-dot-strength" aria-hidden="true" />
+                  <span>
+                    Prochaine
+                    {nextStrengthEvent
+                      ? ` · ${formatDateFr(nextStrengthEvent.start_date_local)}`
+                      : ''}
+                    {nextStrengthEvent?.moving_time != null && nextStrengthEvent.moving_time > 0
+                      ? ` · ${formatDuration(nextStrengthEvent.moving_time)}`
+                      : ''}
                   </span>
-                  {nextStrengthEvent && (
-                    <span className="badge badge-accent">
-                      {formatDateFr(nextStrengthEvent.start_date_local)}
-                    </span>
-                  )}
-                  {nextStrengthEvent?.moving_time != null && nextStrengthEvent.moving_time > 0 && (
-                    <span className="badge mono">
-                      <Clock size={12} aria-hidden="true" />
-                      {formatDuration(nextStrengthEvent.moving_time)}
-                    </span>
-                  )}
                 </div>
                 <h2 className="strength-plan-title">
-                  {nextStrengthEvent ? nextStrengthEvent.name : 'Aucun renfo planifié'}
+                  {nextStrengthEvent
+                    ? cleanEventDisplayName(nextStrengthEvent)
+                    : 'Aucun renfo planifié'}
                 </h2>
               </div>
 
@@ -314,37 +312,54 @@ export function StrengthView({
                     className="btn btn-strength"
                     onClick={launchNextPlanSession}
                   >
-                    <Play size={16} />
-                    Lancer
+                    <Play size={15} aria-hidden="true" />
+                    Lancer la séance
                   </button>
                   <button
                     type="button"
                     className={`btn btn-sm ${enrichPlanWithCircuit ? 'btn-secondary' : 'btn-ghost'}`}
                     onClick={() => setEnrichPlanWithCircuit((v) => !v)}
                   >
-                    <Plus size={14} />
-                    {enrichPlanWithCircuit ? 'Circuit complet ajouté' : '+ Circuit complet'}
+                    {enrichPlanWithCircuit ? (
+                      <>
+                        <CheckCircle2 size={14} aria-hidden="true" />
+                        Circuit complet ajouté
+                      </>
+                    ) : (
+                      <>
+                        <Plus size={14} aria-hidden="true" />
+                        Ajouter le circuit complet
+                      </>
+                    )}
                   </button>
                 </div>
               )}
             </div>
 
             {nextStrengthEvent && nextEventMatchedExercises.length > 0 && (
-              <div className="strength-plan-pills">
+              <div className="strength-plan-list">
                 {nextEventMatchedExercises.map((ex) => (
                   <button
                     key={ex.id}
                     type="button"
-                    className="strength-plan-ex-chip"
+                    className="strength-plan-ex-row"
                     onClick={() => openExerciseDetail(ex)}
                   >
-                    <span
-                      className={`strength-priority-dot ${
-                        ex.priority === 'core_rehab' ? 'is-rehab' : 'is-runner'
-                      }`}
-                    />
-                    <span>{ex.shortName}</span>
-                    <span className="mono">{ex.setsDefault}×{ex.repsDefault.split(' ')[0]}</span>
+                    <span className="strength-plan-ex-left">
+                      <span
+                        className={`strength-priority-dot ${
+                          ex.priority === 'core_rehab' ? 'is-rehab' : 'is-runner'
+                        }`}
+                        aria-hidden="true"
+                      />
+                      <span className="strength-plan-ex-name">{ex.shortName}</span>
+                    </span>
+                    <span className="strength-plan-ex-right tabular">
+                      <span>
+                        {ex.setsDefault}×{ex.repsDefault.split(' ')[0]}
+                      </span>
+                      <ChevronRight size={14} aria-hidden="true" />
+                    </span>
                   </button>
                 ))}
               </div>
@@ -360,7 +375,7 @@ export function StrengthView({
                 >
                   <span className="strength-protocol-toggle-left">
                     <FileText size={15} aria-hidden="true" />
-                    Protocole
+                    Protocole complet
                   </span>
                   {showProtocolDetails ? (
                     <ChevronUp size={16} aria-hidden="true" />

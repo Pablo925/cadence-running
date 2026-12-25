@@ -19,18 +19,22 @@
   --accent-hover: #BF4322;
   --accent-soft: rgba(217, 83, 47, 0.10);
   --accent-text: #A8381A;
+  --btn-primary-bg: #D9532F;
+  --btn-primary-hover: #C24523;
+  --btn-strength-bg: #2E5CA3;
+  --btn-strength-hover: #254D8B;
 
   /* Training Zone & Semantic Tokens */
   --zone-z1: #64748B;
-  --zone-z2: #267A59;
+  --zone-z2: #1F8A5B;
   --zone-z3: #C98218;
   --zone-z4: #D9532F;
   --zone-z5: #B92B3A;
-  --zone-strength: #3B5B84;
-  --zone-strength-soft: rgba(59, 91, 132, 0.10);
+  --zone-strength: #2E5CA3;
+  --zone-strength-soft: rgba(46, 92, 163, 0.10);
 
-  --status-ok: #267A59;
-  --status-ok-soft: rgba(38, 122, 89, 0.10);
+  --status-ok: #1F8A5B;
+  --status-ok-soft: rgba(31, 138, 91, 0.10);
   --status-ok-ink: #FFFFFF;
   --status-warn: #B87210;
   --status-warn-soft: rgba(184, 114, 16, 0.11);
@@ -39,8 +43,8 @@
 
   /* Glass & Specular Surface Tokens */
   --surface-highlight: none;
-  --topbar-bg: rgba(247, 246, 242, 0.86);
-  --dock-bg: rgba(255, 255, 255, 0.96);
+  --topbar-bg: rgba(247, 246, 242, 0.90);
+  --dock-bg: #FFFFFF;
   --backdrop-bg: rgba(15, 18, 24, 0.48);
 
   /* Session-Type Calendar Palette */
@@ -48,10 +52,10 @@
   --session-easy-soft: rgba(31, 138, 91, 0.12);
   --session-quality: #D97706;
   --session-quality-soft: rgba(217, 119, 6, 0.13);
-  --session-long: #7C3AED;
-  --session-long-soft: rgba(124, 58, 237, 0.12);
-  --session-strength: #2563EB;
-  --session-strength-soft: rgba(37, 99, 235, 0.12);
+  --session-long: #0F766E;
+  --session-long-soft: rgba(15, 118, 110, 0.12);
+  --session-strength: #2E5CA3;
+  --session-strength-soft: rgba(46, 92, 163, 0.12);
   --session-race: #D9532F;
   --session-race-soft: rgba(217, 83, 47, 0.13);
   --session-holiday: #C98218;
@@ -59,15 +63,16 @@
   --session-note: #64748B;
   --session-note-soft: rgba(100, 116, 139, 0.12);
 
-  /* Typography */
-  --font-display: 'Outfit', system-ui, -apple-system, sans-serif;
-  --font-sans: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
-  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+  /* Typography — Unified Inter + Tabular Numerals */
+  --font-display: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
+  --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
+  --font-mono: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
+  --font-code: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 
   /* Radii & Shadows */
   --radius-sm: 10px;
   --radius-md: 14px;
-  --radius-lg: 18px;
+  --radius-lg: 16px;
   --radius-xl: 22px;
   --radius-pill: 999px;
 
@@ -90,53 +95,57 @@
 [data-theme='dark'],
 [data-theme='dark'] #root {
   color-scheme: dark;
-  /* Obsidian Track — Deep OLED Dark & Specular Hairlines */
+  /* Obsidian Craft — Deep OLED Dark & High-Contrast Crisp Accents */
   --bg: #07080A;
-  --surface: #12151B;
-  --surface-2: #191D25;
+  --surface: #11141A;
+  --surface-2: #171B23;
   --surface-elevated: #1E232D;
-  --border: rgba(255, 255, 255, 0.07);
-  --border-strong: rgba(255, 255, 255, 0.13);
+  --border: rgba(255, 255, 255, 0.08);
+  --border-strong: rgba(255, 255, 255, 0.14);
   --surface-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.07);
 
-  /* Glass & Backdrop */
-  --topbar-bg: rgba(7, 8, 10, 0.82);
-  --dock-bg: rgba(20, 23, 30, 0.96);
-  --backdrop-bg: rgba(4, 5, 7, 0.74);
+  /* Glass & Opaque Dock */
+  --topbar-bg: rgba(7, 8, 10, 0.88);
+  --dock-bg: #151820;
+  --backdrop-bg: rgba(4, 5, 7, 0.76);
 
-  --text: #F5F7FA;
-  --text-secondary: #929AA8;
-  --text-muted: #5F6776;
+  --text: #F7F8FA;
+  --text-secondary: #9EA6B5;
+  --text-muted: #70798A;
 
   --accent: #FF6B43;
-  --accent-hover: #FF7E5A;
+  --accent-hover: #F25A31;
   --accent-soft: rgba(255, 107, 67, 0.15);
-  --accent-text: #FF9B7D;
+  --accent-text: #FF9475;
+  --btn-primary-bg: #DF5630;
+  --btn-primary-hover: #EB613B;
+  --btn-strength-bg: #3B74CC;
+  --btn-strength-hover: #4780D8;
 
   --zone-z1: #94A3B8;
   --zone-z2: #30D17B;
   --zone-z3: #F5A623;
   --zone-z4: #FF6B43;
-  --zone-z5: #F05A6B;
-  --zone-strength: #58A6FF;
-  --zone-strength-soft: rgba(88, 166, 255, 0.15);
+  --zone-z5: #F45D6F;
+  --zone-strength: #5CA8FF;
+  --zone-strength-soft: rgba(92, 168, 255, 0.15);
 
   --status-ok: #30D17B;
   --status-ok-soft: rgba(48, 209, 123, 0.14);
   --status-ok-ink: #06170D;
   --status-warn: #F5A623;
   --status-warn-soft: rgba(245, 166, 35, 0.15);
-  --status-alert: #F05A6B;
-  --status-alert-soft: rgba(240, 90, 107, 0.15);
+  --status-alert: #F45D6F;
+  --status-alert-soft: rgba(244, 93, 111, 0.15);
 
   --session-easy: #30D17B;
   --session-easy-soft: rgba(48, 209, 123, 0.15);
   --session-quality: #F5A623;
   --session-quality-soft: rgba(245, 166, 35, 0.15);
-  --session-long: #A78BFA;
-  --session-long-soft: rgba(167, 139, 250, 0.17);
-  --session-strength: #58A6FF;
-  --session-strength-soft: rgba(88, 166, 255, 0.15);
+  --session-long: #2DD4BF;
+  --session-long-soft: rgba(45, 212, 191, 0.16);
+  --session-strength: #5CA8FF;
+  --session-strength-soft: rgba(92, 168, 255, 0.15);
   --session-race: #FF6B43;
   --session-race-soft: rgba(255, 107, 67, 0.16);
   --session-holiday: #F5A623;

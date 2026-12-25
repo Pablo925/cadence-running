@@ -4,12 +4,15 @@ import {
   AlertTriangle,
   Calendar,
   CheckCircle2,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
+  ChevronUp,
   Clock,
   HeartPulse,
   MessageSquarePlus,
   Moon,
+  Plus,
   RefreshCw,
 } from 'lucide-react';
 import { useTraining } from '../context/TrainingContext';
@@ -260,6 +263,7 @@ export function HealthCoachView({ initialAnchor, onClearAnchor }: HealthCoachVie
   const [stress, setStress] = useState<number | null>(null);
   const [sleepQuality, setSleepQuality] = useState<number | null>(null);
   const [freeNotes, setFreeNotes] = useState<string>('');
+  const [showOptionalMetrics, setShowOptionalMetrics] = useState<boolean>(false);
   const [isSubmittingCheckin, setIsSubmittingCheckin] = useState<boolean>(false);
   const [checkinFeedback, setCheckinFeedback] = useState<{
     tone: 'ok' | 'warn' | 'alert';
@@ -273,6 +277,7 @@ export function HealthCoachView({ initialAnchor, onClearAnchor }: HealthCoachVie
   const [selectedTendonDate, setSelectedTendonDate] = useState<string | null>(null);
 
   // Coach journal form & filter states
+  const [showNoteForm, setShowNoteForm] = useState<boolean>(false);
   const [noteDate, setNoteDate] = useState<string>(todayIso);
   const [noteTitle, setNoteTitle] = useState<string>('');
   const [noteDescription, setNoteDescription] = useState<string>('');
@@ -771,6 +776,9 @@ export function HealthCoachView({ initialAnchor, onClearAnchor }: HealthCoachVie
 
   const achillesStatus = getPainStatus(achillesPain);
   const itbStatus = getPainStatus(itbPain);
+  const filledOptionalCount = [fatigue, soreness, mood, stress, sleepQuality].filter(
+    (v) => v !== null
+  ).length;
   const hasExistingForDate = Boolean(
     matchedEntry &&
       (matchedEntry.comments?.trim() ||
@@ -810,9 +818,20 @@ export function HealthCoachView({ initialAnchor, onClearAnchor }: HealthCoachVie
             <h2 id="checkin-heading" className="card-title">
               Check-in
             </h2>
-            {hasExistingForDate && (
-              <span className="badge badge-accent">Déjà saisi</span>
-            )}
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+              {hasExistingForDate && (
+                <span className="badge badge-accent">Déjà saisi</span>
+              )}
+              <button
+                type="button"
+                className="btn btn-secondary btn-sm checkin-all-clear-btn"
+                title="Achille 0/10 · TFL 0/10 · Matin OK"
+                onClick={handleQuickAllClear}
+              >
+                <CheckCircle2 size={14} aria-hidden="true" />
+                Tout RAS
+              </button>
+            </div>
           </div>
 
           <form onSubmit={(e) => void handleCheckinSubmit(e)} className="checkin-card">
@@ -865,20 +884,8 @@ export function HealthCoachView({ initialAnchor, onClearAnchor }: HealthCoachVie
               </div>
             </div>
 
-            {/* Quick 1-tap All-Clear + Tactile Pain Pips (0–10) */}
+            {/* Tactile Pain Pips (0–10) */}
             <div className="pain-sliders-stack">
-              <div className="checkin-quick-row">
-                <button
-                  type="button"
-                  className="btn btn-secondary btn-sm checkin-all-clear-btn"
-                  title="Achille 0/10 · TFL 0/10 · Matin OK"
-                  onClick={handleQuickAllClear}
-                >
-                  <CheckCircle2 size={14} aria-hidden="true" />
-                  Tout RAS
-                </button>
-              </div>
-
               {/* Achilles Pips */}
               <div className={`pain-slider-card is-${achillesStatus.tier}`}>
                 <div className="pain-slider-top">
@@ -989,9 +996,9 @@ export function HealthCoachView({ initialAnchor, onClearAnchor }: HealthCoachVie
               >
                 {(
                   [
-                    { value: 'ok', label: 'OK / aucune' },
-                    { value: 'mild', label: 'Légère (<10 min)' },
-                    { value: 'stiff', label: 'Raide / sensibilité' },
+                    { value: 'ok', label: 'Aucune', title: 'OK / aucune raideur' },
+                    { value: 'mild', label: 'Légère', title: 'Légère (<10 min)' },
+                    { value: 'stiff', label: 'Raide', title: 'Raideur / sensibilité marquée' },
                   ] as const
                 ).map((opt) => {
                   const isActive = morningStiffness === opt.value;
@@ -999,6 +1006,7 @@ export function HealthCoachView({ initialAnchor, onClearAnchor }: HealthCoachVie
                     <button
                       key={opt.value}
                       type="button"
+                      title={opt.title}
                       aria-pressed={isActive}
                       className={`stiffness-btn ${isActive ? `is-active is-${opt.value}` : ''}`}
                       onClick={() =>
@@ -1012,54 +1020,71 @@ export function HealthCoachView({ initialAnchor, onClearAnchor }: HealthCoachVie
               </div>
             </div>
 
-            {/* Intervals.icu 1-4 General Indicators */}
+            {/* Intervals.icu 1-4 General Indicators (Collapsible) */}
             <div className="field-group">
-              <span className="field-label">Indicateurs 1–4</span>
+              <button
+                type="button"
+                className="health-collapsible-toggle"
+                aria-expanded={showOptionalMetrics}
+                onClick={() => setShowOptionalMetrics((prev) => !prev)}
+              >
+                <span>Indicateurs généraux (optionnel)</span>
+                <span className="health-collapsible-meta">
+                  {filledOptionalCount > 0 ? `${filledOptionalCount}/5` : '1–4'}
+                  {showOptionalMetrics ? (
+                    <ChevronUp size={15} aria-hidden="true" />
+                  ) : (
+                    <ChevronDown size={15} aria-hidden="true" />
+                  )}
+                </span>
+              </button>
 
-              <div className="wellness-metrics-grid">
-                {WELLNESS_SCALE_CONFIG.map((metric) => {
-                  const currentVal = getMetricValue(metric.key);
-                  return (
-                    <div key={metric.key} className="wellness-metric-row">
-                      <div className="wellness-metric-header">
-                        <span className="wellness-metric-name">{metric.label}</span>
-                        {currentVal !== null && (
-                          <button
-                            type="button"
-                            className="wellness-metric-clear"
-                            onClick={() => handleMetricToggle(metric.key, null)}
-                          >
-                            Effacer
-                          </button>
-                        )}
-                      </div>
-                      <div
-                        className="wellness-pills-row"
-                        role="group"
-                        aria-label={metric.label}
-                      >
-                        {metric.options.map((opt) => {
-                          const active = currentVal === opt.value;
-                          return (
+              {showOptionalMetrics && (
+                <div className="wellness-metrics-grid">
+                  {WELLNESS_SCALE_CONFIG.map((metric) => {
+                    const currentVal = getMetricValue(metric.key);
+                    return (
+                      <div key={metric.key} className="wellness-metric-row">
+                        <div className="wellness-metric-header">
+                          <span className="wellness-metric-name">{metric.label}</span>
+                          {currentVal !== null && (
                             <button
-                              key={opt.value}
                               type="button"
-                              aria-pressed={active}
-                              className={`wellness-pill-btn level-${opt.value} ${
-                                active ? 'is-active' : ''
-                              }`}
-                              onClick={() => handleMetricToggle(metric.key, opt.value)}
+                              className="wellness-metric-clear"
+                              onClick={() => handleMetricToggle(metric.key, null)}
                             >
-                              <span className="wellness-pill-num">{opt.value}</span>
-                              <span>{opt.text}</span>
+                              Effacer
                             </button>
-                          );
-                        })}
+                          )}
+                        </div>
+                        <div
+                          className="wellness-pills-row"
+                          role="group"
+                          aria-label={metric.label}
+                        >
+                          {metric.options.map((opt) => {
+                            const active = currentVal === opt.value;
+                            return (
+                              <button
+                                key={opt.value}
+                                type="button"
+                                aria-pressed={active}
+                                className={`wellness-pill-btn level-${opt.value} ${
+                                  active ? 'is-active' : ''
+                                }`}
+                                onClick={() => handleMetricToggle(metric.key, opt.value)}
+                              >
+                                <span className="wellness-pill-num">{opt.value}</span>
+                                <span>{opt.text}</span>
+                              </button>
+                            );
+                          })}
+                        </div>
                       </div>
-                    </div>
-                  );
-                })}
-              </div>
+                    );
+                  })}
+                </div>
+              )}
             </div>
 
             {/* Free Notes */}
@@ -1926,81 +1951,98 @@ export function HealthCoachView({ initialAnchor, onClearAnchor }: HealthCoachVie
           <h2 id="journal-coach-heading" className="card-title">
             Journal Coach
           </h2>
+          <button
+            type="button"
+            className="btn btn-secondary btn-sm"
+            aria-expanded={showNoteForm}
+            onClick={() => setShowNoteForm((prev) => !prev)}
+          >
+            {showNoteForm ? (
+              'Fermer'
+            ) : (
+              <>
+                <Plus size={14} aria-hidden="true" />
+                Note
+              </>
+            )}
+          </button>
         </div>
 
-        <div className="journal-grid">
-          {/* Quick Note Form */}
-          <form
-            onSubmit={(e) => void handleNoteSubmit(e)}
-            className="card-subtle journal-form"
-            aria-labelledby="add-note-title"
-          >
-            <h3 id="add-note-title" style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-              <MessageSquarePlus size={17} style={{ color: 'var(--accent)' }} aria-hidden="true" />
-              Nouvelle note
-            </h3>
-
-            <div className="journal-form-row">
-              <div className="field-group">
-                <label htmlFor="coach-note-date" className="field-label">
-                  Date
-                </label>
-                <input
-                  id="coach-note-date"
-                  type="date"
-                  className="input mono"
-                  value={noteDate}
-                  onChange={(e) => setNoteDate(e.target.value)}
-                />
-              </div>
-
-              <div className="field-group">
-                <label htmlFor="coach-note-title" className="field-label">
-                  Titre
-                </label>
-                <input
-                  id="coach-note-title"
-                  type="text"
-                  className="input"
-                  placeholder="Titre…"
-                  value={noteTitle}
-                  onChange={(e) => setNoteTitle(e.target.value)}
-                />
-              </div>
-            </div>
-
-            <div className="field-group">
-              <label htmlFor="coach-note-desc" className="field-label">
-                Message
-              </label>
-              <textarea
-                id="coach-note-desc"
-                className="textarea"
-                placeholder="Consigne ou bilan…"
-                value={noteDescription}
-                onChange={(e) => setNoteDescription(e.target.value)}
-              />
-            </div>
-
-            <button
-              type="submit"
-              className="btn btn-primary"
-              disabled={isSubmittingNote || isSyncing}
+        <div className={`journal-grid ${showNoteForm ? '' : 'is-single'}`}>
+          {/* Quick Note Form (Collapsible) */}
+          {showNoteForm && (
+            <form
+              onSubmit={(e) => void handleNoteSubmit(e)}
+              className="card-subtle journal-form"
+              aria-labelledby="add-note-title"
             >
-              {isSubmittingNote ? 'Enregistrement…' : 'Ajouter'}
-            </button>
+              <h3 id="add-note-title" style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                <MessageSquarePlus size={17} style={{ color: 'var(--accent)' }} aria-hidden="true" />
+                Nouvelle note
+              </h3>
 
-            {noteFeedback && (
-              <div className={`notice-banner is-${noteFeedback.tone}`} role="status">
-                {noteFeedback.tone === 'ok' ? (
-                  <CheckCircle2 size={17} style={{ flexShrink: 0, marginTop: 1 }} />
-                ) : (
-                  <AlertTriangle size={17} style={{ flexShrink: 0, marginTop: 1 }} />
-                )}
-                <span>{noteFeedback.message}</span>
+              <div className="journal-form-row">
+                <div className="field-group">
+                  <label htmlFor="coach-note-date" className="field-label">
+                    Date
+                  </label>
+                  <input
+                    id="coach-note-date"
+                    type="date"
+                    className="input mono"
+                    value={noteDate}
+                    onChange={(e) => setNoteDate(e.target.value)}
+                  />
+                </div>
+
+                <div className="field-group">
+                  <label htmlFor="coach-note-title" className="field-label">
+                    Titre
+                  </label>
+                  <input
+                    id="coach-note-title"
+                    type="text"
+                    className="input"
+                    placeholder="Titre…"
+                    value={noteTitle}
+                    onChange={(e) => setNoteTitle(e.target.value)}
+                  />
+                </div>
               </div>
-            )}
-          </form>
+
+              <div className="field-group">
+                <label htmlFor="coach-note-desc" className="field-label">
+                  Message
+                </label>
+                <textarea
+                  id="coach-note-desc"
+                  className="textarea"
+                  placeholder="Consigne ou bilan…"
+                  value={noteDescription}
+                  onChange={(e) => setNoteDescription(e.target.value)}
+                />
+              </div>
+
+              <button
+                type="submit"
+                className="btn btn-primary"
+                disabled={isSubmittingNote || isSyncing}
+              >
+                {isSubmittingNote ? 'Enregistrement…' : 'Ajouter'}
+              </button>
+
+              {noteFeedback && (
+                <div className={`notice-banner is-${noteFeedback.tone}`} role="status">
+                  {noteFeedback.tone === 'ok' ? (
+                    <CheckCircle2 size={17} style={{ flexShrink: 0, marginTop: 1 }} />
+                  ) : (
+                    <AlertTriangle size={17} style={{ flexShrink: 0, marginTop: 1 }} />
+                  )}
+                  <span>{noteFeedback.message}</span>
+                </div>
+              )}
+            </form>
+          )}
 
           {/* Chronological Journal Feed */}
           <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>

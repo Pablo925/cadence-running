@@ -2,13 +2,8 @@ import { useMemo, useState } from 'react';
 import {
   Activity as ActivityIcon,
   CalendarCheck2,
-  Flame,
-  Footprints,
-  Gauge,
   MessageSquareText,
-  Mountain,
   RefreshCw,
-  Route,
   Search,
   X,
 } from 'lucide-react';
@@ -289,14 +284,16 @@ export function ProgressView() {
   if (loading && activities.length === 0) {
     return (
       <div className="view-stack" aria-busy="true" aria-label="Chargement des sorties et graphiques">
-        <div className="progress-kpi-grid">
-          {Array.from({ length: 5 }, (_, idx) => (
-            <div key={idx} className="kpi-card skeleton-card">
-              <div className="skeleton-block" style={{ width: '58%', height: 12 }} />
-              <div className="skeleton-block" style={{ width: '72%', height: 28, marginTop: 8 }} />
-              <div className="skeleton-block" style={{ width: '48%', height: 12, marginTop: 6 }} />
-            </div>
-          ))}
+        <div className="card progress-summary-card">
+          <div className="progress-summary-grid">
+            {Array.from({ length: 4 }, (_, idx) => (
+              <div key={idx} className="progress-summary-cell skeleton-card">
+                <div className="skeleton-block" style={{ width: '50%', height: 12 }} />
+                <div className="skeleton-block" style={{ width: '70%', height: 26, marginTop: 8 }} />
+                <div className="skeleton-block" style={{ width: '48%', height: 12, marginTop: 6 }} />
+              </div>
+            ))}
+          </div>
         </div>
         <div className="progress-charts-grid">
           <div className="card skeleton-card">
@@ -316,7 +313,7 @@ export function ProgressView() {
     <div className="view-stack">
       {/* Header & Top Filter Bar */}
       <header className="view-header">
-        <h1>Progrès</h1>
+        <h1 className="view-title-desktop">Progrès</h1>
 
         <div className="progress-header-controls">
           <div className="segmented" role="group" aria-label="Filtre de période">
@@ -354,57 +351,49 @@ export function ProgressView() {
         </div>
       </header>
 
-      {/* Period Summary KPI Cards */}
-      <section className="progress-kpi-grid" aria-label="Synthèse de la période">
-        <article className="kpi-card">
-          <div className="kpi-label">
-            <span>Distance</span>
-            <Route size={15} className="progress-kpi-icon" aria-hidden="true" />
+      {/* Unified 2x2 Period Summary Card */}
+      <section className="card progress-summary-card" aria-label="Synthèse de la période">
+        <div className="progress-summary-grid">
+          <div className="progress-summary-cell">
+            <span className="progress-summary-label">Distance</span>
+            <span className="progress-summary-val tabular">
+              {formatDistanceKm(periodSummary.totalDistance, 1)}
+            </span>
+            <span className="progress-summary-sub tabular">
+              {formatDuration(periodSummary.totalDurationSecs)} · {periodSummary.activityCount}{' '}
+              sortie{periodSummary.activityCount > 1 ? 's' : ''}
+            </span>
           </div>
-          <div className="kpi-value">{formatDistanceKm(periodSummary.totalDistance, 1)}</div>
-          <div className="kpi-meta mono">
-            {formatDuration(periodSummary.totalDurationSecs)}
-          </div>
-        </article>
 
-        <article className="kpi-card">
-          <div className="kpi-label">
-            <span>Sorties</span>
-            <Footprints size={15} className="progress-kpi-icon" aria-hidden="true" />
+          <div className="progress-summary-cell">
+            <span className="progress-summary-label">Allure moy.</span>
+            <span className="progress-summary-val tabular">
+              {formatPaceFromSpeed(periodSummary.avgRunSpeedMs)}
+            </span>
+            <span className="progress-summary-sub">
+              {sportFilter === 'run' ? 'Course à pied' : 'Toutes activités'}
+            </span>
           </div>
-          <div className="kpi-value">{periodSummary.activityCount}</div>
-        </article>
 
-        <article className="kpi-card">
-          <div className="kpi-label">
-            <span>Allure moy.</span>
-            <Gauge size={15} className="progress-kpi-icon" aria-hidden="true" />
+          <div className="progress-summary-cell">
+            <span className="progress-summary-label">Dénivelé</span>
+            <span className="progress-summary-val tabular">
+              {Math.round(periodSummary.totalElevation).toLocaleString('fr-FR')} m D+
+            </span>
           </div>
-          <div className="kpi-value">{formatPaceFromSpeed(periodSummary.avgRunSpeedMs)}</div>
-        </article>
 
-        <article className="kpi-card">
-          <div className="kpi-label">
-            <span>Dénivelé</span>
-            <Mountain size={15} className="progress-kpi-icon" aria-hidden="true" />
+          <div className="progress-summary-cell">
+            <span className="progress-summary-label">Charge moy.</span>
+            <span className="progress-summary-val tabular">
+              {periodSummary.avgTss != null ? `${Math.round(periodSummary.avgTss)} TSS` : '—'}
+            </span>
+            <span className="progress-summary-sub tabular">
+              {periodSummary.tssSum > 0
+                ? `${Math.round(periodSummary.tssSum).toLocaleString('fr-FR')} TSS total`
+                : '—'}
+            </span>
           </div>
-          <div className="kpi-value">{Math.round(periodSummary.totalElevation)} m D+</div>
-        </article>
-
-        <article className="kpi-card">
-          <div className="kpi-label">
-            <span>Charge moy.</span>
-            <Flame size={15} className="progress-kpi-icon" aria-hidden="true" />
-          </div>
-          <div className="kpi-value">
-            {periodSummary.avgTss != null ? `${Math.round(periodSummary.avgTss)} TSS` : '—'}
-          </div>
-          <div className="kpi-meta mono">
-            {periodSummary.tssSum > 0
-              ? `${Math.round(periodSummary.tssSum)} TSS total`
-              : '—'}
-          </div>
-        </article>
+        </div>
       </section>
 
       {/* 4 Analytics Charts Grid */}

@@ -4,40 +4,107 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
+  width: 100%;
 }
 
-/* 5-metric summary grid (2 cols mobile, 3 tablet, 5 desktop) */
-.progress-kpi-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px;
+.progress-header-controls .segmented:first-child {
+  flex: 1 1 auto;
 }
 
-.progress-kpi-grid > .kpi-card:last-child {
-  grid-column: span 2;
+.progress-header-controls .segmented-btn {
+  white-space: nowrap;
+  padding: 6px 10px;
+  font-size: 0.78rem;
+}
+
+.progress-header-controls .segmented:first-child .segmented-btn {
+  flex: 1;
 }
 
 @media (min-width: 720px) {
-  .progress-kpi-grid {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 14px;
+  .progress-header-controls {
+    width: auto;
   }
 
-  .progress-kpi-grid > .kpi-card:last-child {
-    grid-column: auto;
+  .progress-header-controls .segmented:first-child {
+    flex: 0 0 auto;
   }
-}
 
-@media (min-width: 1100px) {
-  .progress-kpi-grid {
-    grid-template-columns: repeat(5, minmax(0, 1fr));
+  .progress-header-controls .segmented-btn {
+    padding: 7px 14px;
+    font-size: 0.82rem;
   }
 }
 
-.progress-kpi-icon {
-  color: var(--accent);
-  flex-shrink: 0;
+/* Unified 2x2 Period Summary Card (4 balanced cells on desktop) */
+.progress-summary-card {
+  padding: 0;
+  overflow: hidden;
+}
+
+.progress-summary-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.progress-summary-cell {
+  padding: 13px 15px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  border-right: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
+}
+
+.progress-summary-cell:nth-child(2n) {
+  border-right: none;
+}
+
+.progress-summary-cell:nth-last-child(-n + 2) {
+  border-bottom: none;
+}
+
+@media (min-width: 820px) {
+  .progress-summary-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
+  .progress-summary-cell {
+    padding: 15px 18px;
+    border-bottom: none;
+    border-right: 1px solid var(--border);
+  }
+
+  .progress-summary-cell:nth-child(2n) {
+    border-right: 1px solid var(--border);
+  }
+
+  .progress-summary-cell:last-child {
+    border-right: none;
+  }
+}
+
+.progress-summary-label {
+  font-size: 0.74rem;
+  font-weight: 500;
+  color: var(--text-secondary);
+}
+
+.progress-summary-val {
+  font-size: clamp(1.12rem, 2.2vw, 1.38rem);
+  font-weight: 700;
+  letter-spacing: -0.025em;
+  line-height: 1.15;
+  color: var(--text);
+  margin-top: 2px;
+}
+
+.progress-summary-sub {
+  font-size: 0.74rem;
+  color: var(--text-muted);
+  margin-top: 1px;
 }
 
 /* Analytics Charts Grid */

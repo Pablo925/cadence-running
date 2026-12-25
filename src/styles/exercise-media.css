@@ -42,13 +42,13 @@
 
 [data-theme='dark'] .ex-media-frame,
 [data-theme='dark'] .fitness-ex-thumb-wrap {
-  background: #1B1E24;
+  background: #CFCBC3;
   border-color: var(--border);
 }
 
 [data-theme='dark'] .ex-media-img,
 [data-theme='dark'] .fitness-ex-thumb {
-  filter: brightness(0.9) contrast(1.03);
+  filter: brightness(0.84) contrast(1.04);
 }
 
 /* Full-plate click-to-zoom button & discreet corner expand icon */

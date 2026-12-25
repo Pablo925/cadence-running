@@ -15,8 +15,9 @@ body {
   background-color: var(--bg);
   color: var(--text);
   font-family: var(--font-sans);
-  font-size: 15px;
-  line-height: 1.55;
+  font-feature-settings: 'cv02', 'cv03', 'cv04', 'cv11';
+  font-size: 14.5px;
+  line-height: 1.5;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   overflow-x: hidden;
@@ -28,23 +29,23 @@ h3,
 h4 {
   margin: 0;
   font-family: var(--font-display);
-  letter-spacing: -0.025em;
-  line-height: 1.18;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
   color: var(--text);
 }
 
 h1 {
-  font-size: clamp(1.5rem, 2.4vw, 2.05rem);
+  font-size: clamp(1.32rem, 2.1vw, 1.72rem);
   font-weight: 700;
 }
 
 h2 {
-  font-size: clamp(1.18rem, 1.7vw, 1.42rem);
-  font-weight: 700;
+  font-size: clamp(1.06rem, 1.5vw, 1.24rem);
+  font-weight: 600;
 }
 
 h3 {
-  font-size: 1.04rem;
+  font-size: 0.98rem;
   font-weight: 600;
 }
 
@@ -88,7 +89,13 @@ svg {
 }
 
 .mono {
-  font-family: var(--font-mono);
+  font-family: var(--font-sans);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.01em;
+}
+
+.code-mono {
+  font-family: var(--font-code);
   font-variant-numeric: tabular-nums;
 }
 

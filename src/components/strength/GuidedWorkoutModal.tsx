@@ -19,6 +19,7 @@ import type {
 } from '../../types/training';
 import { useTraining } from '../../context/TrainingContext';
 import { toLocalDateIso } from '../../utils/formatters';
+import { compactGuidedKicker } from '../../utils/sessionClassifier';
 import { useModalBackClose } from '../../utils/useModalBackClose';
 import { STRENGTH_EXERCISE_MAP } from '../../data/strengthLibrary';
 import { ExerciseIllustration } from './ExerciseIllustration';
@@ -353,12 +354,12 @@ export function GuidedWorkoutModal({
             <div className="modal-kicker-row">
               <span className="modal-kicker-label is-strength">
                 <span className="type-dot type-dot-strength" aria-hidden="true" />
-                {title}
+                {compactGuidedKicker(title)}
               </span>
               <span className="overview-status-chip tabular">
                 {showFinishStep
                   ? 'Bilan'
-                  : `${currentIndex + 1}/${resolvedEntries.length}`}
+                  : `${currentIndex + 1} / ${resolvedEntries.length}`}
               </span>
             </div>
             <h2 className="card-title guided-title">
@@ -542,17 +543,15 @@ export function GuidedWorkoutModal({
                   <div className="guided-rest-strip-idle">
                     <span className="guided-rest-label">
                       <Timer size={14} aria-hidden="true" />
-                      <span>
-                        Repos conseillé · <strong className="mono">{currentEx.restSec}s</strong>
-                      </span>
+                      <span>Repos conseillé</span>
                     </span>
                     <button
                       type="button"
-                      className="btn btn-secondary btn-sm"
+                      className="btn btn-secondary btn-sm tabular"
                       onClick={() => startRestTimer(currentEx.restSec)}
                     >
                       <Play size={13} aria-hidden="true" />
-                      {currentEx.restSec}s
+                      {currentEx.restSec} s
                     </button>
                   </div>
                 )}
